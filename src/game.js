@@ -1,17 +1,17 @@
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=26';
 import { createAchievementUI } from './ui.js?v=28';
-import { bindHud } from './hud.js?v=86';
+import { bindHud } from './hud.js?v=92';
 import { bindSettings } from './settings.js?v=87';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=88';
 import { runFate } from './fate.js?v=83';
 import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=97';
 import { SFX } from './audio.js?v=26';
-import { createCombat } from './combat.js?v=87';
+import { createCombat } from './combat.js?v=91';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollPotionColors, rollScrollQuest, rollDungeonTheme, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=26';
-import { bindInputs } from './input.js?v=84';
+import { bindInputs } from './input.js?v=88';
 import { createRenderer } from './render.js?v=92';
 import { buildAllSprites } from './sprites.js?v=26';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
@@ -26,8 +26,8 @@ const ui = Object.fromEntries([
   'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
   'lampPill', 'headPill', 'shoePill', 'crownPill', 'jewelPill', 'sovereignBadge', 'buffBanner', 'buffName',
-  'buffFill', 'toastBanner', 'toastTitle', 'toastDesc', 'interactLabel', 'interactKey', 'btnInteract', 'btnAttack',
-  'btnMute', 'game-root', 'dashCooldownOverlay', 'endTitle', 'endSubtitle', 'endMode', 'endRank', 'endLoadout',
+  'buffFill', 'toastBanner', 'toastTitle', 'toastDesc', 'interactLabel', 'interactKey', 'interactGlyph', 'interactionPrompt', 'btnInteract', 'btnAttack',
+  'btnMute', 'game-root', 'btnDash', 'dashCooldownRing', 'attackCooldownRing', 'endTitle', 'endSubtitle', 'endMode', 'endRank', 'endLoadout',
   'endDepth', 'endTime', 'endGold', 'endNote', 'btnStartGame', 'btnPlayAgain', 'btn-pause', 'pause-overlay', 'btn-resume', 'resumeIcon', 'pause-title', 'pause-hint', 'shrine-confirm', 'btn-shrine-accept', 'btn-shrine-cancel'
 ].map(id => [id, hasDOM ? document.getElementById(id) : null]));
 
@@ -82,7 +82,15 @@ const input = bindInputs({
   playing: () => game.mode === 'play' && !game.paused,
   paused: () => game.mode === 'play' && game.paused, togglePause, resume: () => setPaused(false),
   confirming: () => Boolean(game.pendingShrine || game.shadyOffer), cancelConfirmation: () => game.shadyOffer ? answerShady(false) : setPaused(false),
-  attack: combat.attack, dash: () => combat.dash(input.movement()), interact, swap: swapWeapon,
+  attack() {
+    combat.attack();
+    updateMeters();
+  },
+  dash() {
+    combat.dash(input.movement());
+    updateMeters();
+  },
+  interact, swap: swapWeapon,
   enableSound: () => SFX.init()
 });
 const renderer = hasDOM ? createRenderer(ui.gameCanvas, preferences) : null;
@@ -174,6 +182,7 @@ function setPaused(next) {
   accumulator = 0;
   previousTime = typeof performance !== 'undefined' ? performance.now() : 0;
   syncPauseUi();
+  updatePrompt();
   if (ui.ledger?.open) return;
   if (paused) (game.shadyOffer ? ui.shadyNo : game.pendingShrine ? ui['btn-shrine-accept'] : ui['btn-resume'])?.focus({ preventScroll: true });
   else if (hasDOM) document.activeElement?.blur();
@@ -232,10 +241,10 @@ function createPlayer() {
     weaponUses: {}, hatWear: {}, shoeWear: {},
     weapons: ['sword', null], activeSlot: 0,
     itemLevels: { sword: 1 },
-    atkCd: 0, dashCd: 0, dashTime: 0, dashVx: 0, dashVy: 0,
+    atkCd: 0, dashCd: 0, dashCooldownDuration: 0, dashTime: 0, dashVx: 0, dashVy: 0,
     poisonGroundT: 0, invuln: 0, stun: 0, freezeTimer: 0, glitchTimer: 0, grabbedBy: null, slowTimer: 0,
     lampLevel: 1, crownLevel: 0, crownJewels: 0, crownShowTimer: 0, headgear: null, shoes: null, poisonTimer: 0, heat: 0, instability: 0,
-    coltAmmo: WEAPONS.colt.maxAmmo, reloadTimer: 0,
+    coltAmmo: WEAPONS.colt.maxAmmo, reloadTimer: 0, reloadDuration: 0,
     buff: null, catOrbAngle: 0, walkAnim: 0, swingAnim: 0
   };
 }
@@ -441,7 +450,7 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   ui.hud.classList.add('hidden');
   ui.touchControls.classList.add('hidden');
   ui.toastBanner.classList.remove('show');
-  ui.btnInteract.hidden = true;
+  updatePrompt();
   ui.endTitle.textContent = victory ? 'THE DEBT IS PAID' : 'YOU PERISHED';
   ui.endTitle.style.color = victory ? '#c6ad74' : '#b85d55';
   const location = game.curFloor.depth ? 'Floor −' + game.curFloor.depth : 'Tavern';
@@ -532,63 +541,74 @@ function pickupPrompt(pickup, player) {
 function findInteraction() {
   const f = game.curFloor, p = game.player;
   let best = null;
-  let distance = Infinity;
-  function consider(type, point, range, label) {
-    if (!point) return;
-    const d = dist(p.x, p.y, point.x, point.y);
-    if (d < range && d < distance && hasLineOfSight(f, p.x, p.y, point.x, point.y)) {
-      best = { type, ref: point, label };
-      distance = d;
-    }
+  let bestDistance = Infinity;
+  function consider(type, point, range, label, icon, available = true) {
+    if (!point || (best?.available && !available)) return;
+    const distance = dist(p.x, p.y, point.x, point.y);
+    // Prefer a usable action. Within the same priority, keep the closest target.
+    if (distance >= range || (available === best?.available && distance >= bestDistance)) return;
+    if (!hasLineOfSight(f, p.x, p.y, point.x, point.y)) return;
+    best = { type, ref: point, label, icon, available };
+    bestDistance = distance;
   }
   const downLabel = f.stairsOpen
     ? 'Descend to −' + (f.depth + 1)
     : 'Locked. Defeat ' + f.initialFoes + ' defenders';
-  consider('down', f.stairsDownPos, 26, downLabel);
+  consider('down', f.stairsDownPos, 26, downLabel, f.stairsOpen ? 'down' : 'lock', f.stairsOpen);
   if (f.crownStairs) {
-    const label = isWearingLegendaryCrown(p)
+    const available = isWearingLegendaryCrown(p);
+    const label = available
       ? 'Enter Crown Vaults'
       : 'Sealed by royal oath. Wear the Legendary Crown to descend.';
-    consider('crownStairs', f.crownStairs, 32, label);
+    consider('crownStairs', f.crownStairs, 32, label, available ? 'down' : 'lock', available);
   }
-  if (f.royalPortal?.active) consider('royalPortal', f.royalPortal, 30, 'Return to Tavern');
-  consider('up', f.stairsUpPos, 26, f.depth === 1 ? 'Return to Tavern' : 'Ascend to −' + (f.depth - 1));
+  if (f.royalPortal?.active) consider('royalPortal', f.royalPortal, 30, 'Return to Tavern', 'portal');
+  consider('up', f.stairsUpPos, 26, f.depth === 1 ? 'Return to Tavern' : 'Ascend to −' + (f.depth - 1), 'up');
   for (const pickup of f.pickups) {
     if (!INTERACTIVE_PICKUPS.has(pickup.kind)) continue;
-    consider('pickup', pickup, 30);
+    const icon = pickup.kind === 'reliquary' ? 'relic' : pickup.kind === 'scroll' ? 'scroll' : 'box';
+    consider('pickup', pickup, 30, null, icon);
   }
-  consider('whiteboard', f.whiteboard, 29, 'High scores');
-  if (game.maxDepth === 0 && !p.ultra) consider('shady', f.shady, 32, 'Speak with Shady Fella in a Trench Coat');
-  consider('barkeep', f.barkeep, 38, 'Talk to the barkeep');
+  consider('whiteboard', f.whiteboard, 29, 'High scores', 'scores');
+  if (game.maxDepth === 0 && !p.ultra) consider('shady', f.shady, 32, 'Speak with Shady Fella in a Trench Coat', 'talk');
+  consider('barkeep', f.barkeep, 38, 'Talk to the barkeep', 'talk');
   if (f.merchant) {
-    const mLabel = f.merchant.sold
-      ? 'Speak with Vampire Merchant'
-      : 'Blood Bargain: Pay ' + f.merchant.offer.cost + ' HP for ' + f.merchant.offer.name;
-    consider('merchant', f.merchant, 38, mLabel);
+    const { sold, offer } = f.merchant;
+    if (sold) {
+      consider('merchant', f.merchant, 38, 'Speak with Vampire Merchant', 'talk');
+    } else {
+      const label = `Blood Bargain: Pay ${offer.cost} HP for ${offer.name}`;
+      consider('merchant', f.merchant, 38, label, 'trade', p.hp > offer.cost);
+    }
   }
   if (f.scholar && game.scrollQuest) {
-    const q = game.scrollQuest;
-    const sLabel = q.delivered
-      ? 'Speak with the Archivist'
-      : q.found
-        ? 'Deliver ' + q.itemName + ' (+' + q.reward + 'g)'
-        : 'Talk to the Archivist';
-    consider('scholar', f.scholar, 38, sLabel);
+    const { found, delivered, itemName, reward } = game.scrollQuest;
+    if (found && !delivered) {
+      consider('scholar', f.scholar, 38, `Deliver ${itemName} (+${reward}g)`, 'scroll');
+    } else {
+      const label = delivered ? 'Speak with the Archivist' : 'Talk to the Archivist';
+      consider('scholar', f.scholar, 38, label, 'talk');
+    }
   }
   if (f.gravelordShrine?.state === 'idle' && hasCollectedSnail(game)) {
-    consider('gravelordShrine', f.gravelordShrine, 56, 'Visit Gravelord Asylum');
+    consider('gravelordShrine', f.gravelordShrine, 56, 'Visit Gravelord Asylum', 'shrine');
   }
   for (const cat of f.cats) {
-    if (cat.petCd <= 0) consider('cat', cat, 26, 'Pet ' + cat.name);
+    if (cat.petCd <= 0) consider('cat', cat, 26, 'Pet ' + cat.name, 'cat');
   }
   if (best?.type === 'pickup') best.label = pickupPrompt(best.ref, p);
   return best;
 }
 
 function updatePrompt() {
-  const label = findInteraction()?.label || '';
+  const interaction = game.mode === 'play' && !game.paused ? findInteraction() : null;
+  const label = interaction?.label || '';
+  const glyph = '#use-' + (interaction?.icon || 'box');
+  if (ui.interactGlyph.getAttribute('href') !== glyph) ui.interactGlyph.setAttribute('href', glyph);
+  const disabled = !interaction?.available || game.time < game.nextInteraction;
   if (ui.interactLabel.textContent !== label) ui.interactLabel.textContent = label;
-  if (ui.btnInteract.hidden !== !label) ui.btnInteract.hidden = !label;
+  if (ui.interactionPrompt.hidden !== !label) ui.interactionPrompt.hidden = !label;
+  if (ui.btnInteract.disabled !== disabled) ui.btnInteract.disabled = disabled;
 }
 
 function petCat(cat) {
@@ -762,7 +782,7 @@ function interact() {
   const f = game.curFloor, p = game.player;
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
   if (interaction.type === 'down') {
-    if (!f.stairsOpen) {
+    if (!interaction.available) {
       SFX.hit();
       toast('GRATE LOCKED!', 'Defeat ' + f.initialFoes + ' remaining defenders to descend.');
       return;
@@ -770,7 +790,7 @@ function interact() {
     SFX.stairs();
     enterFloor(f.depth + 1, false);
   } else if (interaction.type === 'crownStairs') {
-    if(!isWearingLegendaryCrown(p)) {
+    if (!interaction.available) {
       if(game.time>=game.crownGateToastAt){game.crownGateToastAt=game.time+1.6;toast('SEALED BY ROYAL OATH','Sealed by royal oath. Wear the Legendary Crown to descend.');floatText(p.x,p.y-20,'LEGENDARY CROWN REQUIRED','#ffe38a');}
       return;
     }
@@ -812,7 +832,7 @@ function interact() {
       return;
     }
     const offer = m.offer;
-    if (p.hp <= offer.cost) {
+    if (!interaction.available) {
       SFX.hit();
       toast('NOT ENOUGH BLOOD', 'You need more than ' + offer.cost + ' HP to survive this pact.');
       return;
@@ -958,7 +978,6 @@ function updatePlayer(dt) {
     }
   }
 
-  input.consumeDash();
   const rawMove = input.movement();
   const drunk = p.buff?.id === 'drunk';
   const x = drunk ? -rawMove.x : rawMove.x;
@@ -1248,6 +1267,7 @@ function update(dt) {
   if (game.hitStop > 0) {
     tickAchievementTimers(game, dt);
     game.hitStop -= dt;
+    updateMeters();
     return;
   }
   if (game.toastTimer > 0 && (game.toastTimer -= dt) <= 0) ui.toastBanner.classList.remove('show');

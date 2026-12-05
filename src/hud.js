@@ -1,5 +1,6 @@
+import { attackBlocked, dashRestricted } from './combat.js?v=90';
 import {
-  HEADGEAR, SHOES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, dashCooldown, itemLevel, tierName
+  HEADGEAR, SHOES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, itemLevel, tierName
 } from './content.js?v=26';
 import { gearIcon } from './item-icons.js?v=82';
 import { clamp } from './util.js?v=26';
@@ -21,9 +22,18 @@ function updateGearSlot(element, slot, item, level = 1) {
   element.setAttribute('data-item', name);
 }
 
+function cooldownProgress(remaining, duration) {
+  return remaining > 0 ? 1 - remaining / duration : 1;
+}
+
+function updateActionRing(button, ring, fill, unavailable) {
+  button.classList.toggle('unavailable', unavailable);
+  const offset = String(1 - clamp(fill, 0, 1));
+  if (ring.getAttribute('stroke-dashoffset') !== offset) ring.setAttribute('stroke-dashoffset', offset);
+}
+
 export function bindHud(game, ui) {
   let weapon;
-  let previousDashFraction;
 
   function refreshHud() {
     const player = game.player;
@@ -34,6 +44,7 @@ export function bindHud(game, ui) {
     ui.currentFloor.textContent = String(-game.curFloor.depth);
 
     weapon = activeWeapon(player);
+    ui.btnAttack.classList.toggle('ranged', weapon.type !== 'melee');
     ui.weaponMeter.hidden = !(weapon.maxAmmo || weapon.heatPerSwing || weapon.instabilityPerShot);
     ui.weaponMeter.style.color = weapon.color;
     updateGearSlot(ui.weaponSlot, 'Weapon', weapon, weapon.level);
@@ -63,21 +74,28 @@ export function bindHud(game, ui) {
 
   function updateMeters() {
     const player = game.player;
-    const cool = player.dashCd > 0 ? clamp(player.dashCd / dashCooldown(player), 0, 1) : 0;
-    if (cool !== previousDashFraction) {
-      ui.dashCooldownOverlay.style.transform = 'scaleY(' + cool + ')';
-      previousDashFraction = cool;
+    const dashBlocked = dashRestricted(player);
+    const dashFill = dashBlocked ? 0 : cooldownProgress(player.dashCd, player.dashCooldownDuration);
+    updateActionRing(ui.btnDash, ui.dashCooldownRing, dashFill, dashBlocked || player.dashCd > 0);
+
+    let ammoFill = 1;
+    if (weapon.maxAmmo) {
+      ammoFill = player.reloadTimer > 0
+        ? cooldownProgress(player.reloadTimer, player.reloadDuration)
+        : player.coltAmmo / weapon.maxAmmo;
     }
-    if (!ui.weaponMeter.hidden) updateWeaponMeter(player);
+    const gunUnavailable = weapon.type !== 'melee' && attackBlocked(game);
+    updateActionRing(ui.btnAttack, ui.attackCooldownRing, ammoFill, gunUnavailable);
+    if (!ui.weaponMeter.hidden) updateWeaponMeter(player, ammoFill);
     if (player.buff) ui.buffFill.style.width = clamp(player.buff.timer / player.buff.dur * 100, 0, 100) + '%';
   }
 
-  function updateWeaponMeter(player) {
+  function updateWeaponMeter(player, ammoFill) {
     const meter = ui.weaponMeter;
     let fraction, label;
     if (weapon.maxAmmo) {
       const reloading = player.reloadTimer > 0;
-      fraction = reloading ? 1 - player.reloadTimer / weapon.reloadTime : player.coltAmmo / weapon.maxAmmo;
+      fraction = ammoFill;
       label = reloading ? 'Reloading' : player.coltAmmo + ' of ' + weapon.maxAmmo + ' rounds';
     } else {
       const heat = Boolean(weapon.heatPerSwing);

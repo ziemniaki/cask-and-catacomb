@@ -34,6 +34,20 @@ function firstShotWall(floor, x, y, dx, dy) {
   return null;
 }
 
+function isImmobilized(player) {
+  return player.stun > 0 || player.freezeTimer > 0;
+}
+
+export function dashRestricted(player) {
+  return isImmobilized(player) || Boolean(player.grabbedBy);
+}
+
+export function attackBlocked(game) {
+  const player = game.player;
+  const reloading = player.reloadTimer > 0 && player.weapons?.[player.activeSlot] === 'colt';
+  return isImmobilized(player) || player.atkCd > 0 || game.hitStop > 0 || reloading;
+}
+
 function pointToSegment(px, py, x1, y1, x2, y2) {
   const lengthSq = (x2 - x1) ** 2 + (y2 - y1) ** 2;
   if (lengthSq === 0) return dist(px, py, x1, y1);
@@ -280,7 +294,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function dash(direction) {
     const p = game.player;
-    if (game.mode !== 'play' || game.paused || p.dashCd > 0 || p.stun > 0 || p.freezeTimer > 0 || p.grabbedBy) return;
+    if (game.mode !== 'play' || game.paused || p.dashCd > 0 || dashRestricted(p)) return;
     const dirX = p.buff?.id === 'drunk' ? -direction.x : direction.x;
     const dirY = p.buff?.id === 'drunk' ? -direction.y : direction.y;
     const hasInput = Math.hypot(dirX, dirY) > 0.08;
@@ -290,6 +304,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const jordans = p.shoes === 'jordans';
     const jordanMult = jordans ? (itemLevel(p, 'jordans') >= 2 ? 2.0 : 1.75) : 1.0;
     p.dashCd = dashCooldown(p);
+    p.dashCooldownDuration = p.dashCd;
     p.dashTime = 0.17 * jordanMult;
     p.invuln = Math.max(p.invuln, 0.24 * jordanMult);
     const spd = dashSpeed(p);
@@ -844,9 +859,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function attack() {
     const p = game.player;
-    if (game.mode !== 'play' || game.paused || p.atkCd > 0 || p.stun > 0 || p.freezeTimer > 0 || game.hitStop > 0) return;
+    if (game.mode !== 'play' || game.paused || attackBlocked(game)) return;
     const w = activeWeapon(p);
-    if (w.id === 'colt' && p.reloadTimer > 0) return;
     game.arrival = null;
 
     let speed = p.buff?.id === 'fast' ? 0.58 : 1;
@@ -915,6 +929,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
       if (p.coltAmmo === 0) {
         p.reloadTimer = w.reloadTime;
+        p.reloadDuration = p.reloadTimer;
         SFX.reload();
         floatText(p.x, p.y - 16, 'RELOAD!', w.color);
       }

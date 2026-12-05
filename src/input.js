@@ -1,3 +1,4 @@
+import { clamp } from './util.js?v=26';
 import { actionForKey, defaultKeys } from './preferences.js?v=87';
 
 // A browser can omit the click when a player taps a menu with a second
@@ -8,7 +9,7 @@ function bindSecondaryTaps(root) {
     if (event.touches.length < 2) return;
     for (const touch of event.changedTouches) {
       const button = touch.target.closest?.('button');
-      if (!button || button.disabled || button.matches('.act-btn, #btnInteract, #btn-pause, #resumeIcon')) continue;
+      if (!button || button.disabled || button.matches('.act-btn, #promptUse, #btn-pause, #resumeIcon')) continue;
       taps.set(touch.identifier, {button, x: touch.clientX, y: touch.clientY});
     }
   }, {passive: true});
@@ -38,20 +39,18 @@ function bindSecondaryTaps(root) {
 // Pointer capture keeps the joystick and attack hold independent during multitouch.
 export function bindInputs({ playing, attack, dash, interact, swap, enableSound, bindings = () => defaultKeys, paused = () => false, togglePause = () => {}, resume = () => {}, confirming = () => false, cancelConfirmation = () => {} }) {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
-    return { reset() {}, consumeDash() {}, attacking: () => false, movement: () => ({ x: 0, y: 0 }) };
+    return { reset() {}, attacking: () => false, movement: () => ({ x: 0, y: 0 }) };
   }
   bindSecondaryTaps(document.getElementById('game-root'));
   const keys = new Set();
   const zone = document.getElementById('joystickZone');
   const knob = document.getElementById('joystickKnob');
-  const attackButton = document.getElementById('btnAttack');
   const stick = { id: null, x: 0, y: 0 };
-  let attackPointer = null;
-  let dashQueued = false;
   const actionPointers = new Map();
-  const queueDash = () => { dashQueued = true; };
+  const attackButton = document.getElementById('btnAttack');
+  const useButton = document.getElementById('btnInteract');
 
-  const actions = { attack, dash: queueDash, interact, swap };
+  const actions = { attack, dash, interact, swap };
   const held = action => bindings()[action].some(code => keys.has(code));
 
   window.addEventListener('keydown', event => {
@@ -94,16 +93,17 @@ export function bindInputs({ playing, attack, dash, interact, swap, enableSound,
   function moveStick(event) {
     const rect = zone.getBoundingClientRect();
     const radius = rect.width * 0.27;
-    let dx = event.clientX - rect.left - rect.width / 2;
-    let dy = event.clientY - rect.top - rect.height / 2;
-    const length = Math.hypot(dx, dy);
-    if (length > radius) {
-      dx *= radius / length;
-      dy *= radius / length;
-    }
-    stick.x = Math.abs(dx) < 5 ? 0 : dx / radius;
-    stick.y = Math.abs(dy) < 5 ? 0 : dy / radius;
-    knob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    const dx = event.clientX - rect.left - rect.width / 2;
+    const dy = event.clientY - rect.top - rect.height / 2;
+    const distance = Math.hypot(dx, dy);
+    const deadZone = 5;
+    const strength = clamp((distance - deadZone) / (radius - deadZone), 0, 1);
+    const directionX = distance ? dx / distance : 0;
+    const directionY = distance ? dy / distance : 0;
+    const travel = Math.min(distance, radius);
+    stick.x = directionX * strength;
+    stick.y = directionY * strength;
+    knob.style.transform = `translate(${directionX * travel}px, ${directionY * travel}px)`;
   }
 
   function releaseStick() {
@@ -133,74 +133,66 @@ export function bindInputs({ playing, attack, dash, interact, swap, enableSound,
     });
   }
 
-  attackButton.addEventListener('pointerdown', event => {
-    if (!playing() || attackPointer !== null || event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    enableSound();
-    attackPointer = event.pointerId;
-    attackButton.setPointerCapture(attackPointer);
-    attackButton.classList.add('pressed');
-    attack();
-  });
+  // Captured touch events still target Attack when the thumb is over Use.
+  function overAvailableUse(event) {
+    return event.pointerType === 'touch' && playing() && !useButton.disabled &&
+      !actionPointers.has(useButton) && document.elementFromPoint(event.clientX, event.clientY) === useButton;
+  }
 
-  function releaseAttack() {
-    const id = attackPointer;
-    attackPointer = null;
-    attackButton.classList.remove('pressed');
-    if (id !== null && attackButton.hasPointerCapture(id)) attackButton.releasePointerCapture(id);
-  }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    attackButton.addEventListener(type, event => {
-      if (event.pointerId === attackPointer) releaseAttack();
-    });
-  }
-  attackButton.addEventListener('click', event => {
-    if (playing() && event.detail === 0) {
-      enableSound();
-      attack();
+  attackButton.addEventListener('pointermove', event => {
+    if (actionPointers.get(attackButton) === event.pointerId) {
+      useButton.classList.toggle('slide-target', overAvailableUse(event));
     }
   });
-  // Every action owns its own finger. Never gate on isPrimary: the stick
-  // normally owns that pointer while another finger presses an action button.
-  for (const [id, action] of [['btnDash', queueDash], ['btnSwap', swap], ['btnInteract', interact]]) {
-    const button = document.getElementById(id);
+
+  function releaseAction(button) {
+    const pointerId = actionPointers.get(button);
+    actionPointers.delete(button);
+    button.classList.remove('pressed');
+    if (button === attackButton) useButton.classList.remove('slide-target');
+    if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+  }
+
+  // Each button captures its own finger, even while the joystick holds the primary pointer.
+  function bindActionButton(button, action) {
     button.addEventListener('pointerdown', event => {
-      if (!playing() || actionPointers.has(id) || event.button !== 0) return;
+      if (!playing() || button.disabled || actionPointers.has(button) || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
       enableSound();
-      actionPointers.set(id, event.pointerId);
+      actionPointers.set(button, event.pointerId);
       button.setPointerCapture(event.pointerId);
       button.classList.add('pressed');
+      if (button === useButton) useButton.classList.remove('slide-target');
       action();
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, event => {
-        if (actionPointers.get(id) !== event.pointerId) return;
-        actionPointers.delete(id);
-        button.classList.remove('pressed');
-        if (button.hasPointerCapture(event.pointerId)) button.releasePointerCapture(event.pointerId);
-        // Releasing this finger must not clear either the queued dash or stick.
+        if (actionPointers.get(button) !== event.pointerId) return;
+        const confirmUse = button === attackButton && type === 'pointerup' &&
+          useButton.classList.contains('slide-target') && overAvailableUse(event);
+        releaseAction(button);
+        if (confirmUse) interact();
       });
     }
     button.addEventListener('click', event => {
       // Keyboard/assistive activation only; ignore synthesized touch/mouse clicks.
-      if (playing() && event.detail === 0) { enableSound(); action(); }
+      if (!playing() || button.disabled || event.detail !== 0) return;
+      enableSound();
+      action();
     });
   }
 
+  bindActionButton(attackButton, attack);
+  bindActionButton(document.getElementById('btnDash'), dash);
+  bindActionButton(document.getElementById('btnSwap'), swap);
+  bindActionButton(useButton, interact);
+  bindActionButton(document.getElementById('promptUse'), interact);
+
   function reset() {
     keys.clear();
-    dashQueued = false;
-    for (const [id, pointerId] of actionPointers) {
-      const button = document.getElementById(id);
-      button.classList.remove('pressed');
-      actionPointers.delete(id);
-      if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
-    }
+    for (const button of actionPointers.keys()) releaseAction(button);
     releaseStick();
-    releaseAttack();
   }
   window.addEventListener('blur', reset);
   document.addEventListener('visibilitychange', () => {
@@ -209,13 +201,8 @@ export function bindInputs({ playing, attack, dash, interact, swap, enableSound,
 
   return {
     reset,
-    consumeDash() {
-      if (!dashQueued) return;
-      dashQueued = false;
-      if (playing()) dash(); // The game callback reads the live joystick vector.
-    },
     attacking() {
-      return attackPointer !== null || held('attack');
+      return actionPointers.has(attackButton) || held('attack');
     },
     movement() {
       let x = stick.x, y = stick.y;

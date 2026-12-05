@@ -246,93 +246,130 @@ button:focus-visible { outline: 2px solid #c5b081; outline-offset: 3px; }
   text-wrap: balance;
   text-shadow: 0 1px 3px #090706, 0 0 6px #090706;
 }
-#btnInteract {
+#interactionPrompt {
   position: absolute;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: calc(var(--touch-actions-bottom) + 134px);
   z-index: 14;
-  min-height: 44px;
-  max-width: min(32ch, calc(100% - 28px));
-  padding: 6px 12px;
-  border: 0;
-  border-bottom: 2px solid #a68b60;
-  background: #100e0bea;
+  bottom: calc(var(--touch-actions-bottom) + var(--pad-span) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(32ch, 90%);
+  padding: 5px 16px;
   color: #fff3da;
-  font: 22px/1.05 var(--body-font);
-  touch-action: manipulation;
+  font: 20px/1.1 var(--body-font);
+  text-align: center;
   text-wrap: balance;
+  text-shadow: 0 1px 3px #100e0b, 0 0 8px #100e0b;
+  background: radial-gradient(ellipse, #100e0bcf 25%, transparent 76%);
+  pointer-events: none;
 }
-#btnInteract:active { background: #382f22; }
-#interactKey, #btnInteract[hidden], .game-paused #btnInteract { display: none; }
+#promptUse, .prompt-glyph, .game-paused #interactionPrompt, .game-paused #touchControls { display: none; }
+#game-root {
+  --pad-edge: clamp(12px, 3.5vmin, 26px);
+  --pad-key: clamp(48px, 12vmin, 58px);
+  --pad-attack: clamp(64px, 17vmin, 80px);
+  --pad-gap: clamp(8px, 2vmin, 12px);
+  --pad-radius: calc((var(--pad-key) + var(--pad-attack)) / 2 + var(--pad-gap));
+  /* The three outer buttons sit 60 degrees apart, around the upper-left of Attack. */
+  --pad-span: calc(var(--pad-key) + 1.225 * var(--pad-radius));
+  --pad-glass: rgb(25 27 28 / 30%);
+  --pad-rim: rgb(242 239 231 / 28%);
+}
 #touchControls { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
-#joystickZone {
-  position: absolute;
-  left: max(10px, env(safe-area-inset-left));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  width: 124px;
-  height: 124px;
-  pointer-events: auto;
-  touch-action: none;
-  display: grid;
-  place-items: center;
-}
-#joystickBase {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #11140f99 25%, #171813d9 70%);
-  border: 1px solid #817051a6;
-  box-shadow: inset 0 0 0 4px #080b08aa, inset 0 0 0 5px #4d493a, 0 2px 2px #0009;
-  display: grid;
-  place-items: center;
-}
-#joystickKnob {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #6b6956, #35392e 50%, #20251f);
-  border: 1px solid #aca285;
-  box-shadow: inset 0 0 0 3px #3d4134, inset 0 0 0 4px #77705c, 0 3px 2px #0009;
-  will-change: transform;
-}
-#actionCluster {
-  position: absolute;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: var(--touch-actions-bottom);
-  width: 155px;
-  height: 128px;
-}
-.act-btn {
-  position: absolute;
-  border-radius: 2px;
-  display: grid;
-  place-items: center;
-  color: #c9c1a9;
-  background: linear-gradient(135deg, #30312aeb, #141914f2);
-  border: 1px solid #7f745b;
-  font: 600 10px/1.1 var(--title-font);
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+#joystickZone, .act-btn {
   pointer-events: auto;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  box-shadow: inset 0 0 0 3px #1c211a, inset 0 0 0 4px #524f3e, 0 3px 0 #030503bb;
+  -webkit-touch-callout: none;
 }
-.act-btn:active, .act-btn.pressed { transform: translateY(2px); filter: brightness(1.25); box-shadow: inset 0 0 0 3px #10140f, inset 0 0 0 4px #5d523d; }
+#joystickZone {
+  border-radius: 50%;
+  position: absolute;
+  left: calc(var(--pad-edge) + env(safe-area-inset-left));
+  bottom: var(--touch-actions-bottom);
+  width: clamp(96px, 26vmin, 128px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+#joystickBase, .act-btn, #joystickKnob {
+  border: 1px solid var(--pad-rim);
+  border-radius: 50%;
+  background: var(--pad-glass);
+}
+#joystickBase {
+  width: 100%; height: 100%;
+  display: grid; place-items: center;
+}
+#joystickKnob { width: 41%; aspect-ratio: 1; background: rgb(226 225 214 / 23%); border: 0; }
+#actionCluster {
+  position: absolute;
+  right: calc(var(--pad-edge) + env(safe-area-inset-right));
+  bottom: var(--touch-actions-bottom);
+  width: var(--pad-span);
+  height: var(--pad-span);
+}
+.act-btn {
+  position: absolute;
+  width: var(--pad-key); height: var(--pad-key);
+  padding: 0; margin: 0;
+  display: grid; place-items: center;
+  color: #deddd3;
+  overflow: hidden;
+}
+.act-btn svg {
+  width: 22px; height: 22px;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+  pointer-events: none;
+}
+.act-btn:enabled:is(.pressed, .slide-target, :active) {
+  background-color: rgb(92 94 95 / 32%);
+}
 #btnAttack {
-  right: 0;
-  bottom: 0;
-  width: 76px;
-  height: 72px;
-  border-color: #916d50;
-  background: linear-gradient(135deg, #462a21eb, #251c17f5);
-  box-shadow: inset 0 0 0 3px #211b15, inset 0 0 0 4px #74523e, 0 3px #050403bb;
-  color: #d6c5a3;
+  width: var(--pad-attack); height: var(--pad-attack);
+  --attack-inset: calc((var(--pad-key) - var(--pad-attack)) / 2 + .259 * var(--pad-radius));
+  bottom: var(--attack-inset); right: var(--attack-inset);
 }
-#btnDash { right: 85px; bottom: 0; width: 62px; height: 56px; overflow: hidden; }
-#dashCooldownOverlay { position: absolute; inset: 0; background: #060906bd; transform-origin: bottom; transform: scaleY(0); pointer-events: none; }
-#btnSwap { right: 0; bottom: 83px; width: 62px; height: 44px; }
+#btnAttack svg:not(.cooldown-ring) { width: 28px; height: 28px; }
+#btnAttack.ranged .attack-sword,
+#btnAttack:not(.ranged) .attack-gun { display: none; }
+#btnDash { left: 0; bottom: 0; }
+#btnSwap {
+  border: 1.5px solid rgb(242 239 231 / 78%);
+  top: calc(.259 * var(--pad-radius));
+  left: calc(.259 * var(--pad-radius));
+}
+#btnInteract {
+  right: 0;
+  top: 0;
+  color: #f4f3ea;
+  border-color: rgb(242 239 231 / 55%);
+  overflow: visible;
+}
+#btnInteract:enabled::before {
+  content: '';
+  position: absolute;
+  /* Extend three pixels past the outer edge of the one-pixel border. */
+  inset: -4px;
+  border-radius: 50%;
+}
+#btnInteract:disabled svg { opacity: 0; }
+.act-btn.unavailable svg:not(.cooldown-ring) { opacity: .38; }
+#btnInteract:disabled { color: inherit; border-color: var(--pad-rim); opacity: .55; }
+#btnAttack, #btnDash { border: 0; }
+.act-btn svg.cooldown-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: currentColor;
+  stroke-linecap: butt;
+}
+/* Scale each stroke with its circle so pathLength tracks one full revolution. */
+.cooldown-ring circle { stroke-width: 2.8; opacity: .8; }
+.cooldown-ring .cooldown-track { opacity: .2; }
 .overlay-screen {
   position: absolute;
   inset: 0;
@@ -480,18 +517,10 @@ ul.feature-box { list-style: none; text-align: left; }
 .controls-hint { margin: 18px 0 0; font: 16px/1.2 var(--body-font); color: #aaa48e; }
 @media (max-width: 355px) {
   .hud-panel { padding-inline: 5px; }
-  #joystickZone { width: 108px; height: 108px; }
-  #joystickBase { width: 88px; height: 88px; }
-  #actionCluster { transform: scale(0.94); transform-origin: bottom right; }
   .overlay-card { padding: 24px 18px; }
 }
 @media (max-height: 460px) {
   .hud-loadout { --slot-size: 28px; }
-  #joystickZone { width: 108px; height: 108px; bottom: max(10px, env(safe-area-inset-bottom)); }
-  #joystickBase { width: 88px; height: 88px; }
-  #joystickKnob { width: 36px; height: 36px; }
-  #actionCluster { transform: scale(0.9); transform-origin: bottom right; }
-  #btnInteract { bottom: calc(var(--touch-actions-bottom) + 125px); }
   #toastBanner { top: calc(88px + env(safe-area-inset-top)); }
 }
 @media (orientation: landscape) and (max-height: 360px) {
@@ -502,60 +531,68 @@ ul.feature-box { list-style: none; text-align: left; }
   #fpsCounter { grid-area: 1 / 3; }
   #buffBanner { grid-column: 1 / -1; }
 }
-@media (pointer: fine) and (hover: hover) {
+@media (any-pointer: coarse) and (orientation: landscape) {
+  #interactionPrompt { max-width: min(54ch, 90%); }
+}
+@media (any-pointer: coarse) {
+  #game-root:not(.game-paused) #interactionPrompt:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: start;
+    font-size: clamp(16px, 4.5vmin, 20px);
+  }
+  .prompt-glyph {
+    display: block;
+    flex: none;
+    width: 23px;
+    height: 23px;
+    padding: 3px;
+    border-radius: 2px;
+    background: #e6d5b3;
+    box-shadow: 0 2px #786950;
+    color: #201a13;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #dungeonTime {
+    top: var(--hud-top);
+    right: calc(var(--hud-side) + var(--hud-fps-space) + 2 * var(--hud-action-size) + var(--hud-action-gap));
+    bottom: auto;
+    line-height: var(--hud-action-size);
+  }
+}
+@media (any-pointer: coarse) and (max-width: 540px) {
+  #game-root.show-fps:has(#hud:not(.hidden)) { --hud-fps-space: 0px; }
+  #fpsCounter {
+    position: absolute;
+    top: calc(var(--hud-top) + var(--hud-action-size));
+    right: var(--hud-side);
+    line-height: 1;
+  }
+  #dungeonTime { font-size: 14px; }
+}
+@media (any-pointer: coarse) and (max-width: 355px) {
+  .vital-line { font-size: 14px; }
+}
+@media not (any-pointer: coarse) {
   #touchControls { display: none; }
-  #btnInteract {
-    left: 50%; right: auto; bottom: calc(24px + env(safe-area-inset-bottom));
-    transform: translateX(-50%); width: max-content;
-    border: 0; background: radial-gradient(ellipse, #0b0908ea 35%, transparent 75%);
-    padding-inline: 18px; text-shadow: 0 2px 2px #000;
-  }
-  #interactKey {
-    display: inline-block; vertical-align: 2px; margin-right: 8px; padding: 2px 5px;
+  #interactionPrompt { bottom: calc(24px + env(safe-area-inset-bottom)); }
+  #promptUse {
+    display: inline-block; padding: 2px 5px; border: 0; margin-right: 5px;
     background: #e6d5b3; color: #201a13; box-shadow: 0 2px #786950;
-    font: 600 14px/1 monospace; text-shadow: none;
+    font: 600 14px/1 monospace; vertical-align: 2px; pointer-events: auto;
   }
+  #promptUse::after { content: ''; position: absolute; inset: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
 }
 
-@keyframes skullOverdrivePulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
-}
-
-#btnAttack:not(.max-overdrive) :is(.skull-flame-svg, .auto-tag),
-#btnAttack.max-overdrive .strike-label { display: none; }
-
-#btnAttack.max-overdrive {
-  background: radial-gradient(circle at 50% 42%, #ffae2b 0%, #c92a1e 58%, #3d0910 100%);
-  border-color: #ffe066;
-  box-shadow: 0 0 14px rgba(255, 115, 30, 0.85), inset 0 0 10px rgba(255, 232, 120, 0.65);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  padding: 4px;
-  animation: skullOverdrivePulse 0.9s ease-in-out infinite;
-}
-
-#btnAttack.max-overdrive .skull-flame-svg {
-  width: 34px;
-  height: 34px;
-  display: block;
-  pointer-events: none;
-}
-
-#btnAttack.max-overdrive .auto-tag {
-  font-size: 11px;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  color: #fff6c2;
-  text-shadow: 0 1px 2px #000;
-  pointer-events: none;
-}
+#btnAttack.max-overdrive { color: #f4d197; }
 
 .weapon-hud.max-overdrive {
   filter: drop-shadow(0 0 3px #ffd84d);
@@ -789,10 +826,6 @@ ul.feature-box { list-style: none; text-align: left; }
 }
 #ach-points {flex:none;white-space:nowrap;font-size:10px;line-height:1.15;opacity:.9;}
 @media (min-width:768px) {#ach-toast {max-width:240px;}}
-/* Action buttons stay above the stick and never invoke browser touch gestures. */
-#joystickZone {z-index:1;}
-#actionCluster {z-index:2;pointer-events:none;}
-.act-btn {z-index:1;-webkit-touch-callout:none;}
 .trophy-list {max-height:32vh;overflow-y:auto;text-align:left;white-space:pre-line;overflow-wrap:anywhere;}
 .trophy-list p {padding:8px 0;margin:0;border-bottom:1px solid #47364d;line-height:1.3;}
 #trophy-modal {position:fixed;inset:0;z-index:120;background:#100b18;display:grid;place-items:center;padding:16px;}

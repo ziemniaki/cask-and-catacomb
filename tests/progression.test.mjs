@@ -722,6 +722,33 @@ test('Tavern merchant rolls every offer class at its prescribed blood cost', asy
   assert.equal(ids.size,20);
 });
 
+test('mobile Use requires a ready action and reachable loot takes priority over a blocked target', async () => {
+  const {gameFixture} = await import('./game-fixture.mjs');
+  const {game, startNewRun, update, interact, elements} = await gameFixture();
+  startNewRun();
+  const floor = game.curFloor;
+  const player = game.player;
+  const use = elements.get('btnInteract');
+  player.x = floor.merchant.x;
+  player.y = floor.merchant.y;
+  player.hp = floor.merchant.offer.cost;
+  game.time = game.nextInteraction;
+  update(0);
+  assert.equal(use.disabled, true);
+
+  const lamp = {kind: 'lamp', x: player.x, y: player.y + 2};
+  floor.pickups.push(lamp);
+  game.nextInteraction = game.time + 0.18;
+  update(0);
+  assert.equal(use.disabled, true);
+  game.time = game.nextInteraction;
+  update(0);
+  assert.equal(use.disabled, false);
+  interact();
+  assert.equal(floor.pickups.includes(lamp), false);
+  assert.equal(use.disabled, true);
+});
+
 test('merchant refuses lethal pacts, sells once, upgrades duplicates and persists on return', async () => {
   const {gameFixture}=await import('./game-fixture.mjs');
   const {game,createPlayer,interact,findInteraction,enterFloor,startNewRun,renderer,elements}=await gameFixture();
@@ -2928,9 +2955,11 @@ test('second-finger DASH latches on contact while the joystick stays captured an
   zone.dispatch('pointerdown',{pointerId:101,clientX:80,clientY:50,isPrimary:true});
   assert(zone.hasPointerCapture(101));assert.deepEqual(input.movement(),{x:1,y:0});
   const down=button.dispatch('pointerdown',{pointerId:202,isPrimary:false});assert(down.defaultPrevented);assert(button.hasPointerCapture(202));
-  assert.equal(p.dashTime,0); // Buffered until the next player update.
+  assert(p.dashTime > 0);
+  assert(button.classList.contains('unavailable'));
+  assert.equal(elements.get('dashCooldownRing').getAttribute('stroke-dashoffset'), '1');
   zone.dispatch('pointermove',{pointerId:202,clientX:0,clientY:0});assert.deepEqual(input.movement(),{x:1,y:0});
-  // Even a very short tap between frames must survive finger-up.
+  // Releasing between frames leaves the active dash and joystick intact.
   button.dispatch('pointerup',{pointerId:202,isPrimary:false});button.dispatch('click',{detail:1});
   assert(!button.hasPointerCapture(202));assert(zone.hasPointerCapture(101));
   updatePlayer(1/60);assert(p.dashTime>0);assert(Math.abs(p.dashVx-290)<1e-8);assert(Math.abs(p.dashVy)<1e-8);
@@ -2942,7 +2971,7 @@ test('second-finger DASH latches on contact while the joystick stays captured an
   zone.dispatch('pointerup',{pointerId:101});assert.deepEqual(input.movement(),{x:0,y:0});
 });
 
-test('all mobile actions accept independent pointers, keyboard activation stays single, and reset discards queued dash', async () => {
+test('all mobile actions accept independent pointers, keyboard activation stays single, and reset releases captured touches', async () => {
   const {gameFixture}=await import('./game-fixture.mjs');await gameFixture();const {bindInputs}=await import('../src/input.js?v=82');
   const calls={dash:0,attack:0,use:0,swap:0};let active=true;
   const input=bindInputs({playing:()=>active,attack:()=>calls.attack++,dash:()=>calls.dash++,interact:()=>calls.use++,swap:()=>calls.swap++,enableSound(){}});
@@ -2953,14 +2982,51 @@ test('all mobile actions accept independent pointers, keyboard activation stays 
     el(id).dispatch('pointerdown',{pointerId:999,isPrimary:false}); // Extra finger on the same button ignored.
     el(id).dispatch('pointerup',{pointerId:999});
     el(id).dispatch('pointerup',{pointerId});el(id).dispatch('click',{detail:1});
-    if(key==='dash')input.consumeDash();assert.equal(calls[key],1);
+    assert.equal(calls[key],1);
     assert.deepEqual(input.movement(),{x:1,y:0});
   }
-  el('btnDash').dispatch('click',{detail:0});input.consumeDash();assert.equal(calls.dash,2);
-  window.dispatch('keydown',{code:'ShiftLeft'});window.dispatch('keydown',{code:'ShiftLeft',repeat:true});input.consumeDash();assert.equal(calls.dash,3);
-  el('btnDash').dispatch('pointerdown',{pointerId:6,isPrimary:false});input.reset();input.consumeDash();assert.equal(calls.dash,3);
+  el('btnDash').dispatch('click',{detail:0});assert.equal(calls.dash,2);
+  window.dispatch('keydown',{code:'ShiftLeft'});window.dispatch('keydown',{code:'ShiftLeft',repeat:true});assert.equal(calls.dash,3);
+  el('btnDash').dispatch('pointerdown',{pointerId:6,isPrimary:false});input.reset();assert.equal(calls.dash,4);
   assert(!zone.hasPointerCapture(1));assert(!el('btnDash').hasPointerCapture(6));assert.deepEqual(input.movement(),{x:0,y:0});
-  active=false;el('btnDash').dispatch('pointerdown',{pointerId:7});input.consumeDash();assert.equal(calls.dash,3);
+  active=false;el('btnDash').dispatch('pointerdown',{pointerId:7});assert.equal(calls.dash,4);
+});
+
+test('a held Attack can aim at Use and confirm on release while steering', async () => {
+  const {gameFixture} = await import('./game-fixture.mjs');
+  const {input, elements, game, startNewRun, update} = await gameFixture();
+  startNewRun();
+  const attack = elements.get('btnAttack');
+  const use = elements.get('btnInteract');
+  const stick = elements.get('joystickZone');
+  const finger = {pointerType: 'touch', pointerId: 2};
+  let target = use;
+  document.elementFromPoint = () => target;
+  Object.assign(game.player, {x: game.curFloor.barkeep.x, y: game.curFloor.barkeep.y, hp: 1});
+  game.time = game.nextInteraction;
+  update(0);
+  assert.equal(use.disabled, false);
+  stick.dispatch('pointerdown', {pointerId: 1, clientX: 80, clientY: 50});
+
+  for (const end of ['pointercancel', 'lostpointercapture', 'outside', 'disabled', 'confirm']) {
+    attack.dispatch('pointerdown', finger);
+    target = use;
+    attack.dispatch('pointermove', finger);
+    assert(input.attacking());
+    assert(use.classList.contains('slide-target'));
+    if (end === 'outside') {
+      target = attack;
+      attack.dispatch('pointermove', finger);
+      assert(!use.classList.contains('slide-target'));
+    }
+    use.disabled = end === 'disabled';
+    attack.dispatch(end === 'pointercancel' || end === 'lostpointercapture' ? end : 'pointerup', finger);
+    assert.equal(game.player.hp, end === 'confirm' ? game.player.maxHp : 1);
+    assert(!input.attacking());
+    assert(!use.classList.contains('slide-target'));
+    assert.equal(input.movement().x, 1);
+    use.disabled = false;
+  }
 });
 
 test('compact side achievement badges omit gameplay spoilers and use fixed snappy queue timing', async () => {
@@ -3123,13 +3189,14 @@ test('the compass only builds a route to the tavern stairs when visibility requi
   assert.ok(floor.navigation);
 });
 
-test('HUD meters switch with equipped weapons and return the dash indicator to ready', async () => {
+test('HUD meters switch with equipped weapons and track attack, dash and reload through recovery', async () => {
   const {getWeaponStats} = await import('../src/content.js?v=26');
   const {gameFixture} = await import('./game-fixture.mjs');
-  const {game, elements, startNewRun, usePickup, update} = await gameFixture();
+  const {game, elements, startNewRun, usePickup, update, combat} = await gameFixture();
   startNewRun();
   const meter = elements.get('weaponMeter');
-  const dash = elements.get('dashCooldownOverlay');
+  const dash = elements.get('dashCooldownRing');
+  const attack = elements.get('attackCooldownRing');
   function equip(weaponId) {
     const pickup = {kind: 'weapon', weaponId, x: game.player.x, y: game.player.y};
     game.curFloor.pickups.push(pickup);
@@ -3138,11 +3205,15 @@ test('HUD meters switch with equipped weapons and return the dash indicator to r
   assert.equal(meter.hidden, true);
   equip('flame');
   game.player.heat = 30;
-  game.player.dashCd = 0.1;
+  combat.attack();
+  combat.dash({x:1, y:0});
   update(1 / 60);
   assert.equal(meter.hidden, false);
   assert.equal(meter.value, game.player.heat / 100);
-  assert.notEqual(dash.style.transform, 'scaleY(0)');
+  assert(Math.abs(Number(dash.getAttribute('stroke-dashoffset')) - game.player.dashCd / game.player.dashCooldownDuration) < 1e-6);
+  assert.equal(attack.getAttribute('stroke-dashoffset'), '0');
+  assert.equal(elements.get('btnAttack').classList.contains('unavailable'), false);
+  assert.equal(elements.get('btnDash').classList.contains('unavailable'), true);
   equip('laser');
   game.player.instability = 80;
   update(1 / 60);
@@ -3155,14 +3226,29 @@ test('HUD meters switch with equipped weapons and return the dash indicator to r
   const colt = getWeaponStats(game.player, 'colt');
   assert.equal(meter.hidden, false);
   assert.equal(meter.value, 2 / colt.maxAmmo);
-  game.player.coltAmmo = 0;
-  game.player.reloadTimer = colt.reloadTime / 2;
+  while (game.player.atkCd > 0) update(1 / 60);
+  combat.attack();
+  update(1 / 60);
+  assert.equal(Number(attack.getAttribute('stroke-dashoffset')), 1 - meter.value);
+  assert.equal(meter.value, 1 / colt.maxAmmo);
+  assert.equal(elements.get('btnAttack').classList.contains('unavailable'), true);
+  while (game.player.atkCd > 0) update(1 / 60);
+  assert.equal(elements.get('btnAttack').classList.contains('unavailable'), false);
+  combat.attack();
   update(1 / 60);
   assert.equal(meter.value, 1 - game.player.reloadTimer / colt.reloadTime);
   assert.equal(meter.title, 'Reloading');
-  while (game.player.reloadTimer > 0) update(1 / 60);
+  assert.equal(elements.get('btnAttack').classList.contains('unavailable'), true);
+  while (game.player.reloadTimer > 0) {
+    assert.equal(Number(attack.getAttribute('stroke-dashoffset')), 1 - meter.value);
+    assert(elements.get('btnAttack').classList.contains('unavailable'));
+    update(1 / 60);
+  }
+  assert.equal(attack.getAttribute('stroke-dashoffset'), '0');
+  assert.equal(elements.get('btnAttack').classList.contains('unavailable'), false);
   assert.equal(meter.value, 1);
   equip('bow');
   assert.equal(meter.hidden, true);
-  assert.equal(dash.style.transform, 'scaleY(0)');
+  assert.equal(dash.getAttribute('stroke-dashoffset'), '0');
+  assert.equal(attack.getAttribute('stroke-dashoffset'), '0');
 });

@@ -7,10 +7,10 @@ A dark fantasy pixel-art roguelike that starts in a tavern with two cats. Fight 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Move | WASD or arrow keys | Joystick |
-| Attack | Space or J, hold to repeat | Hold ATK |
-| Dash | Shift or K | DASH |
-| Interact | E or Enter | Tap the action prompt |
-| Swap weapons | Q | SWAP |
+| Attack | Space or J | Tap Attack, or hold at maximum weapon level |
+| Dash | Shift or K | Dash |
+| Interact | E or Enter | Tap Use, or slide from Attack and lift on Use |
+| Swap weapons | Q | Swap |
 
 Each floor unlocks after its original wardens die. Shadow respawns and summoned minions do not relock the stairs. Bats follow the open corridors, and embedded enemies recover to a valid floor position.
 
@@ -20,7 +20,7 @@ The barkeep heals you, and cats offer health or coins. Compass arrows are on by 
 
 Trophies on the title and pause screens show achievements earned on this browser. The personal points record adds achievement points to the gold earned in a run. The Classic and Ultra-nightmare leaderboards use the ranking rules below.
 
-Choose a name on the title screen or keep the suggested one. Open **Settings** from the pause or results screen. **Main** lets you change your name, toggle compass arrows, and start every new run in Ultra-nightmare. **Graphics** adjusts brightness, contrast, and field of view (1.00–4.00). **Audio** toggles sound effects, and **Controls** rebinds gameplay keys or restores their defaults. **Save** keeps your changes in this browser. **Back** discards them. On death or return with the Reliquary, the scoreboard records the name used on that run. Choose **High scores** from the pause menu, or press E or tap **High scores** at the whiteboard on the Tavern’s north wall. Closing the scoreboard returns you to where you opened it. **Personal** shows runs saved in this browser, including runs played under earlier names. It sorts each run by its place on the corresponding Classic or Ultra-nightmare board. Equal places share a number, with Classic first. When connected, Personal includes ranked runs and uploads awaiting sync. If a board is unavailable, its locally saved runs appear with a dash until their places can be checked. In local-only games, places come from each mode’s local board. In Loadout, the Reliquary marks a successful return and a grey heart marks Ultra-nightmare. They appear in that order before the weapon, hat, and shoes. Use the left and right arrows to switch boards, up and down to page through runs, and E again to close.
+Choose a name on the title screen or keep the suggested one. Open **Settings** from the pause or results screen. **Main** lets you change your name, toggle compass arrows, and start every new run in Ultra-nightmare. **Graphics** adjusts brightness, contrast, and field of view (1.00–4.00). **Audio** toggles sound effects, and **Controls** rebinds gameplay keys or restores their defaults. **Save** keeps your changes in this browser. **Back** discards them. On death or return with the Reliquary, the scoreboard records the name used on that run. Choose **High scores** from the pause menu, or press E or tap **Use** at the whiteboard on the Tavern’s north wall. Closing the scoreboard returns you to where you opened it. **Personal** shows runs saved in this browser, including runs played under earlier names. It sorts each run by its place on the corresponding Classic or Ultra-nightmare board. Equal places share a number, with Classic first. When connected, Personal includes ranked runs and uploads awaiting sync. If a board is unavailable, its locally saved runs appear with a dash until their places can be checked. In local-only games, places come from each mode’s local board. In Loadout, the Reliquary marks a successful return and a grey heart marks Ultra-nightmare. They appear in that order before the weapon, hat, and shoes. Use the left and right arrows to switch boards, up and down to page through runs, and E again to close.
 
 Successful returns rank ahead of every loss. Within each group, the deepest floor reached comes first. At equal depth, wins rank by fastest dungeon time to the millisecond, then by most gold. Losses at equal depth rank by most gold alone. Tied runs share a place. A return from −15 through the Royal Portal counts at depth −15, just like a return on foot. The display caps gold at 999M and time at 99:59:59. Hover over either value to see the full amount. Pauses and tavern visits stop the clock.
 

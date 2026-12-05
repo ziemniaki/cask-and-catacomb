@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Mob contact, Knight grabs, and direct weapon hits follow the animated enemy sprite. Stunned Minotaurs and materializing Ash Wraiths deal no contact damage. Player shots check the full path from launch and hit enemies in travel order up to the first wall.
+- The mobile gamepad has round, translucent buttons and a fixed Use button that lights up near an interaction. Players can steer, attack, and tap another action with separate fingers. Players can also slide from Attack and release on Use to interact.
 
 - Dungeon arrivals clear nearby enemies and give the player up to 1.5 seconds of protection. Attacking or leaving the landing area ends it early. Portal spawns, summons, and sludge splits check for clearance around the player.
 - Attack confirms menu choices using the player’s key bindings. Rapid combat taps are filtered on the results screen, while a deliberate press can confirm quickly.

@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&amp;family=VT323&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./style.css?v=112">
-  <script id="gameModule" type="module" src="./src/game.js?v=121"></script>
+  <link rel="stylesheet" href="./style.css?v=125">
+  <script id="gameModule" type="module" src="./src/game.js?v=133"></script>
 </head>
 <body>
   <main id="game-root">
@@ -61,33 +61,55 @@
       </div>
     </div>
     <div id="ach-toast" role="status" aria-live="polite"><span id="ach-glyph" aria-hidden="true"></span><span id="ach-title"></span><span id="ach-points"></span></div>
-    <button id="btnInteract" type="button" hidden>
-      <kbd id="interactKey" aria-hidden="true">E</kbd><span id="interactLabel"></span>
-    </button>
+    <div id="interactionPrompt" hidden>
+      <button id="promptUse" type="button" aria-labelledby="interactLabel"><kbd id="interactKey" aria-hidden="true">E</kbd></button>
+      <svg class="prompt-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#interactGlyph"/></svg>
+      <span id="interactLabel"></span>
+    </div>
 
-    <div id="touchControls" class="hidden">
+    <div id="touchControls" class="hidden" role="group" aria-label="Gamepad">
       <div id="joystickZone" aria-hidden="true">
         <div id="joystickBase"><div id="joystickKnob"></div></div>
       </div>
       <div id="actionCluster">
-        <button id="btnSwap" class="act-btn" type="button" aria-label="Swap weapon">ARMS</button>
+        <button id="btnSwap" class="act-btn" type="button" aria-label="Swap weapon">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h15m-4-4 4 4-4 4 M20 16H5m4-4-4 4 4 4"/></svg>
+        </button>
+        <button id="btnInteract" class="act-btn" type="button" aria-label="Use" aria-describedby="interactLabel" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <defs>
+              <path id="use-box" d="m12 2.5 9 4.7v9.6l-9 4.7-9-4.7V7.2z M3.3 7.4 12 12l8.7-4.6 M12 12v9.2"/>
+              <path id="use-talk" d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>
+              <path id="use-up" d="M2 20h6v-5h5v-5h5V5h4 M3 11l7-7 M4 4h6v6"/>
+              <path id="use-down" d="M2 5h5v5h5v5h5v5h5 M13 3l7 7 M20 4v6h-6"/>
+              <path id="use-lock" d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3"/>
+              <path id="use-trade" d="M12 2C10 6 5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-5-9-7-13z M8.5 15a3.5 3.5 0 0 0 3.5 3.5"/>
+              <path id="use-scroll" d="M5 4h12a3 3 0 0 1 3 3v2h-5V7a3 3 0 0 1 2-3 M5 4a3 3 0 0 0-3 3v1h3v9a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2H10v2a3 3 0 0 1-2 3 M8 10h4"/>
+              <path id="use-scores" d="M3 20v-8h6v8 M9 20V5h6v15 M15 20v-11h6v11 M2 20h20"/>
+              <path id="use-relic" d="M18 10a6 7 0 1 1-12 0 6 7 0 1 1 12 0z M12 7l2 3-2 3-2-3z M9 17v2l-2 2h10l-2-2v-2"/>
+              <path id="use-portal" d="M19 18c-2 3-6 4-10 2C3 17 2 9 7 5c4-3 9-2 12 2 3 5 0 10-4 10-3 0-5-2-5-5 0-2 2-4 4-3"/>
+              <path id="use-shrine" d="M5 21h14 M7 18h10l-2-5H9z M12 2c1 3 4 4 4 7a4 4 0 0 1-8 0c0-2 3-4 4-7z"/>
+              <path id="use-cat" d="m4 10 1-7 6 4h2l6-4 1 7c2 6-2 10-8 10S2 16 4 10z M8 12h1m6 0h1m-5 3 1 1 1-1"/>
+            </defs>
+            <use id="interactGlyph" href="#use-box"/>
+          </svg>
+        </button>
         <button id="btnDash" class="act-btn" type="button" aria-label="Dash">
-          <span>DASH</span><span id="dashCooldownOverlay"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 6 6 6-6 6 M13 6l6 6-6 6"/></svg>
+          <svg class="cooldown-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <circle class="cooldown-track" cx="50" cy="50" r="48.5"/>
+            <circle id="dashCooldownRing" cx="50" cy="50" r="48.5" pathLength="1" stroke-dasharray="1" transform="rotate(-90 50 50)"/>
+          </svg>
         </button>
         <button id="btnAttack" class="act-btn" type="button" aria-label="Attack">
-          <span class="strike-label">STRIKE</span>
-          <svg class="skull-flame-svg" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#ff4d1a" d="M16 1c3 5 9 7 9 14 0 5-4 9-9 9s-9-4-9-9c0-5 4-8 6-11 0 3 2 4 3 4 0-3 0-5 0-7z"/>
-            <path fill="#ffbe2e" d="M16 5c2 4 6 6 6 11 0 4-3 7-6 7s-6-3-6-7c0-4 3-6 4-8 0 2 1 3 2 3 0-2 0-4 0-6z"/>
-            <path fill="#fff4d6" d="M10 15c0-3.5 2.7-6 6-6s6 2.5 6 6c0 2.3-1.2 4-2.5 4.8V23h-7v-3.2C11.2 19 10 17.3 10 15z"/>
-            <rect fill="#14090d" x="12" y="14" width="2.8" height="2.8" rx="0.6"/>
-            <rect fill="#14090d" x="17.2" y="14" width="2.8" height="2.8" rx="0.6"/>
-            <rect fill="#14090d" x="15.2" y="17.5" width="1.6" height="1.8"/>
-            <rect fill="#14090d" x="13.5" y="21" width="1.2" height="2"/>
-            <rect fill="#14090d" x="15.4" y="21" width="1.2" height="2"/>
-            <rect fill="#14090d" x="17.3" y="21" width="1.2" height="2"/>
+          <svg class="cooldown-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <circle class="cooldown-track" cx="50" cy="50" r="48.5"/>
+            <circle id="attackCooldownRing" cx="50" cy="50" r="48.5" pathLength="1" stroke-dasharray="1" transform="rotate(-90 50 50)"/>
           </svg>
-          <span class="auto-tag">AUTO</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path class="attack-sword" d="m8.5 13.5 9-9 3.5-1.5-1.5 5-9 8 M6 12l6 6 M9 15l-5 5 M3 19l2 2"/>
+            <path class="attack-gun" d="M3 6h18v5H10l-3 8H3l2-8H3z M9 14h3a2 2 0 0 0 2-2v-1"/>
+          </svg>
         </button>
       </div>
     </div>
