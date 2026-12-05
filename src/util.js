@@ -6,6 +6,9 @@ export const randInt = (min, max) => Math.floor(rand(min, max + 1));
 export const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 export const pick = values => values[randInt(0, values.length - 1)];
 
+const compactNumber = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
+export const compactGold = value => value < 1000 ? String(value) : compactNumber.format(value).replace('K', 'k');
+
 const HIGH_SCORE_KEY = 'cask_catacomb_highscore_v1';
 
 export function loadHighScore() {

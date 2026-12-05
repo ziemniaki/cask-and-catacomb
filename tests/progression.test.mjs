@@ -584,7 +584,7 @@ test('item upgrades persist through swapping, cap at Lv.6 and salvage duplicates
   assert(Math.abs(p.vx-108*2.2*1.14*8.5/60)<1e-8);
   game.slashes=[{weaponId:'ghostraffe',x:200,y:170,angle:0,range:150,life:0.11,maxLife:0.22}];
   p.weapons=['ghostraffe'];renderer.draw(game);
-  assert(elements.get('weaponSlot').children[0].title.includes('LEGENDARY'));
+  assert(elements.get('weaponSlot').title.includes('LEGENDARY'));
   assert.equal(elements.get('weaponSlot').children[1].textContent,'6');
   p.itemLevels.ghostraffe=1;p.headgear=null;p.shoes=null;p.lampLevel=1;refreshHud();
   assert.equal(elements.get('weaponSlot').children[1].textContent,'1');
@@ -1034,13 +1034,13 @@ test('collectible Crowns preserve hats, showcase briefly, stay at Legendary and 
   const {game,createPlayer,usePickup,updatePlayer,refreshHud,renderer,elements,metrics,startNewRun}=await gameFixture();
   assert.equal(HEADGEAR.crown,undefined);assert.equal(CROWN_MESSAGES.length,6);
   game.mode='play';game.player=createPlayer();const p=game.player;
-  p.headgear='hat';refreshHud();assert.equal(elements.get('crownPill').style.display,'none');
+  p.headgear='hat';refreshHud();assert.equal(elements.get('crownPill').hidden,true);
   function crownDraws(){metrics.draws=[];renderer.draw(game);return metrics.draws.filter(d=>d.source===SPRITES.gear_crown);}
   for(let level=1;level<=6;level++) {
     const pk={kind:'crown',x:p.x,y:p.y};game.curFloor.pickups=[pk];usePickup(pk);
     assert.equal(p.crownLevel,level);assert.equal(p.headgear,'hat');
     assert.equal(elements.get('toastDesc').textContent,CROWN_MESSAGES[level-1]);
-    assert.equal(elements.get('crownPill').style.display,'');
+    assert.equal(elements.get('crownPill').hidden,false);
     assert.equal(p.crownShowTimer,level<6?4.5:0);
     game.time=0;
     const draws=crownDraws();assert.equal(draws.length,1);assert.equal(draws[0].args[1],-15);
@@ -1054,7 +1054,7 @@ test('collectible Crowns preserve hats, showcase briefly, stay at Legendary and 
   }
   game.mode='gameover';startNewRun();
   assert.equal(game.player.crownLevel,0);assert.equal(game.player.crownShowTimer,0);
-  assert.equal(elements.get('crownPill').style.display,'none');
+  assert.equal(elements.get('crownPill').hidden,true);
 });
 
 test('the Barkeep shares one of 24 rumors consistently through healing and Tavern revisits', async () => {
@@ -2620,7 +2620,7 @@ test('Crown Jewels heal one, persist through gear HP recalculation, cap at ten a
     f.pickups=[{kind:'crownJewel',x:p.x,y:p.y}];h.updatePickups(1/60);
     assert.equal(p.crownJewels,Math.min(n,10));assert.equal(p.maxHp,12+Math.min(n,10));assert.equal(p.hp,8+Math.min(n,10));
   }
-  assert.equal(h.game.coins,1000);assert.equal(h.elements.get('jewelPill').textContent,'♦ 10/10');assert.equal(h.elements.get('jewelPill').getAttribute('aria-label'),'Crown Jewels: +10 Max HP, +10 Attack');
+  assert.equal(h.game.coins,1000);assert.equal(h.elements.get('jewelPill').textContent,'10/10');assert.equal(h.elements.get('jewelPill').getAttribute('aria-label'),'Crown Jewels: +10 Max HP, +10 Attack');
   const helmet={kind:'gear',gearId:'helmet',x:p.x,y:p.y};f.pickups=[helmet];h.usePickup(helmet);assert.equal(p.maxHp,23);
   const hood={kind:'gear',gearId:'hood',x:p.x,y:p.y};f.pickups=[hood];h.usePickup(hood);assert.equal(p.maxHp,22);
 });
@@ -3187,6 +3187,47 @@ test('the compass only builds a route to the tavern stairs when visibility requi
   game.player.y = 3.5 * 24;
   renderer.draw(game);
   assert.ok(floor.navigation);
+});
+
+test('HUD artwork covers equipment, quest items, stats and every elixir effect', async () => {
+  const {readdir} = await import('node:fs/promises');
+  const {WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES} = await import('../src/content.js?v=26');
+  const files = new Set(await readdir(new URL('../assets/hud/', import.meta.url)));
+  const equipment = [...Object.values(WEAPONS), ...Object.values(HEADGEAR), ...Object.values(SHOES)];
+  const sprites = [...equipment.map(item => item.sprite), ...MAGIC_BONUSES.map(bonus => 'effect_' + bonus.id),
+    'item_lamp', 'gear_crown', 'heart', 'gold', 'depth', 'clock', 'jewel', 'reliquary', 'scroll_quest', 'book_quest', 'snail'];
+  for (const id of sprites) assert(files.has(id + '.png'), 'Missing HUD icon for ' + id);
+});
+
+test('the belt follows weapon swaps, carried quest items and expiring elixirs', async () => {
+  const {gameFixture} = await import('./game-fixture.mjs');
+  const {game, elements, refreshHud, startNewRun, finishRun, applyMagicBonus, updatePlayer} = await gameFixture();
+  startNewRun();
+  game.player.weapons = ['sword', 'colt'];
+  game.player.itemLevels.colt = 3;
+  game.escapeMode = true;
+  game.snailFound = true;
+  Object.assign(game.scrollQuest, {found: true, itemName: 'Book of Elden Oddities'});
+  applyMagicBonus('armor');
+  assert.match(elements.get('reserveWeapon').title, /STEAM COLT.*Level 3/);
+  const icon = id => elements.get(id).children[0].src;
+  assert.match(icon('reliquarySlot'), /reliquary\.png$/);
+  assert.match(icon('questSlot'), /book_quest\.png$/);
+  assert.match(icon('snailSlot'), /snail\.png$/);
+  assert.match(icon('effectSlot'), /effect_armor\.png$/);
+  game.player.activeSlot = 1;
+  game.scrollQuest.itemName = 'Scroll of Bizarre Glaciers';
+  refreshHud();
+  assert.match(icon('questSlot'), /scroll_quest\.png$/);
+  assert.match(icon('reserveWeapon'), /wpn_sword\.png$/);
+  game.snailConsumed = true;
+  game.scrollQuest.delivered = true;
+  game.player.buff.timer = .01;
+  updatePlayer(.02);
+  for (const id of ['effectSlot', 'snailSlot', 'questSlot']) assert.equal(elements.get(id).hidden, true);
+  finishRun(false, 'rat');
+  startNewRun();
+  for (const id of ['reserveWeapon', 'reliquarySlot']) assert.equal(elements.get(id).hidden, true);
 });
 
 test('HUD meters switch with equipped weapons and track attack, dash and reload through recovery', async () => {

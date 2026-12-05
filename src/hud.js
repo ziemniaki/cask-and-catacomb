@@ -1,18 +1,27 @@
-import { attackBlocked, dashRestricted } from './combat.js?v=90';
+import { attackBlocked, dashRestricted } from './combat.js?v=91';
 import {
-  HEADGEAR, SHOES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, itemLevel, tierName
+  WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, itemLevel, tierName
 } from './content.js?v=26';
-import { gearIcon } from './item-icons.js?v=82';
-import { clamp } from './util.js?v=26';
+import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
 const crownItem = {name: 'Crown', sprite: 'gear_crown'};
 
-function updateGearSlot(element, slot, item, level = 1) {
-  const name = item ? tierName(item.name, level) + ' · Level ' + level : 'None';
+const reliquary = {name: 'Clockwork Astral Reliquary', sprite: 'reliquary'};
+const snail = {name: 'Snail', sprite: 'snail'};
+
+function updateGearSlot(element, slot, item, level) {
+  const name = level && item ? tierName(item.name, level) + ' · Level ' + level : item?.name ?? 'None';
   if (element.getAttribute('data-item') === name) return;
-  element.replaceChildren(gearIcon(item, slot, name));
-  if (item) {
+  const sprite = item?.sprite ?? (slot === 'Hat' ? 'gear_helmet' : 'shoe_hazmat');
+  const icon = document.createElement('img');
+  icon.src = './assets/hud/' + sprite + '.png';
+  icon.alt = '';
+  element.title = slot + ' · ' + name;
+  element.setAttribute('role', 'img');
+  element.setAttribute('aria-label', element.title);
+  element.replaceChildren(icon);
+  if (item && level) {
     const number = document.createElement('span');
     number.className = 'hud-item-level';
     number.textContent = String(level);
@@ -20,6 +29,11 @@ function updateGearSlot(element, slot, item, level = 1) {
     element.append(number);
   }
   element.setAttribute('data-item', name);
+}
+
+function showCarriedItem(element, slot, item, level) {
+  element.hidden = !item;
+  if (item) updateGearSlot(element, slot, item, level);
 }
 
 function cooldownProgress(remaining, duration) {
@@ -40,7 +54,8 @@ export function bindHud(game, ui) {
     ui.hpText.setAttribute('aria-hidden', String(player.ultra));
     if (!player.ultra) ui.hpText.textContent = `${Math.ceil(player.hp)} (${player.maxHp})`;
     ui.healthIcon.alt = player.ultra ? 'Ultra-nightmare health · 1 HP' : 'Health';
-    ui.coinText.textContent = game.coins;
+    ui.coinText.textContent = compactGold(game.coins);
+    ui.coinText.title = String(game.coins);
     ui.currentFloor.textContent = String(-game.curFloor.depth);
 
     weapon = activeWeapon(player);
@@ -48,25 +63,34 @@ export function bindHud(game, ui) {
     ui.weaponMeter.hidden = !(weapon.maxAmmo || weapon.heatPerSwing || weapon.instabilityPerShot);
     ui.weaponMeter.style.color = weapon.color;
     updateGearSlot(ui.weaponSlot, 'Weapon', weapon, weapon.level);
-    const isMaxWeapon = weapon.level >= MAX_ITEM_LEVEL;
-    ui.weaponSlot.parentElement?.classList.toggle('max-overdrive', isMaxWeapon);
-    ui.btnAttack.classList.toggle('max-overdrive', isMaxWeapon);
+    ui.btnAttack.classList.toggle('max-overdrive', weapon.level >= MAX_ITEM_LEVEL);
 
     updateGearSlot(ui.lampPill, 'Light', lampItem, player.lampLevel);
     updateGearSlot(ui.headPill, 'Hat', HEADGEAR[player.headgear], itemLevel(player, player.headgear));
     updateGearSlot(ui.shoePill, 'Shoes', SHOES[player.shoes], itemLevel(player, player.shoes));
-    ui.crownPill.style.display = player.crownLevel > 0 ? '' : 'none';
+    ui.crownPill.hidden = player.crownLevel === 0;
     if (player.crownLevel > 0) updateGearSlot(ui.crownPill, 'Crown', crownItem, player.crownLevel);
     const jewels = player.crownJewels;
-    ui.jewelPill.style.display = jewels > 0 ? '' : 'none';
+    ui.jewelPill.hidden = jewels === 0;
     if (jewels > 0) {
       const bonuses = player.ultra ? [] : ['+' + jewels + ' Max HP'];
       bonuses.push('+' + jewels + ' Attack');
       const label = 'Crown Jewels: ' + bonuses.join(', ');
-      ui.jewelPill.textContent = '♦ ' + jewels + '/' + MAX_CROWN_JEWELS;
+      ui.jewelPill.textContent = jewels + '/' + MAX_CROWN_JEWELS;
       ui.jewelPill.title = label;
       ui.jewelPill.setAttribute('aria-label', label);
     }
+    const reserve = WEAPONS[player.weapons[1 - player.activeSlot]];
+    showCarriedItem(ui.reserveWeapon, 'Reserve weapon', reserve, reserve && itemLevel(player, reserve.id));
+    showCarriedItem(ui.reliquarySlot, 'Relic', game.escapeMode && reliquary);
+    const quest = game.scrollQuest;
+    showCarriedItem(ui.questSlot, 'Archivist', quest?.found && !quest.delivered && {
+      name: quest.itemName, sprite: quest.itemName.startsWith('Book ') ? 'book_quest' : 'scroll_quest'
+    });
+    showCarriedItem(ui.snailSlot, 'Offering', hasCollectedSnail(game) && snail);
+    showCarriedItem(ui.effectSlot, 'Active effect', player.buff && {
+      name: player.buff.name, sprite: 'effect_' + player.buff.id
+    });
     ui.buffBanner.style.display = player.buff ? 'flex' : 'none';
     if (player.buff) ui.buffName.textContent = player.buff.name;
     updateMeters();

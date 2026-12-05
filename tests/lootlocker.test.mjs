@@ -8,7 +8,7 @@ import { formatGold, formatTime } from '../src/ledger.js?v=82';
 test('board gold and elapsed time use capped display values', () => {
   assert.deepEqual([0, 999, 1000, 21749, 1e6, 999e6, 1e9].map(formatGold), ['0', '999', '1k', '21.7k', '1M', '999M', '999M']);
   assert.deepEqual([0, 59, 60, 3599, 3600, 359999, 360000].map(s => formatTime(s * 1000)),
-    ['00:00:00', '00:00:59', '00:01:00', '00:59:59', '01:00:00', '99:59:59', '99:59:59']);
+    ['00:00', '00:59', '01:00', '59:59', '01:00:00', '99:59:59', '99:59:59']);
 });
 
 test('generic boards retain individual runs, renew an expired session and request only the selected page', async t => {

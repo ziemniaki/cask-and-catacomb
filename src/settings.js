@@ -256,8 +256,7 @@ export function bindSettings(preferences, getName, save, drawScene) {
   });
   for (const id of toneControls) byId(id).addEventListener('input', updatePreview);
   byId('settingsForm').addEventListener('submit', () => {
-    save({...draftGraphics(), showMilliseconds:byId('showMilliseconds').checked,
-      showFps:byId('showFps').checked, ultra:byId('ultraOnly').checked, sound:byId('soundEffects').checked, keys:draftKeys});
+    save({...draftGraphics(), showFps:byId('showFps').checked, ultra:byId('ultraOnly').checked, sound:byId('soundEffects').checked, keys:draftKeys});
   });
   for (const button of [backButton, closeButton]) button.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
@@ -272,7 +271,6 @@ export function bindSettings(preferences, getName, save, drawScene) {
     screen = overlay;
     byId('nextName').value = getName();
     byId('ultraOnly').checked = preferences.ultra;
-    byId('showMilliseconds').checked = preferences.showMilliseconds;
     byId('showFps').checked = preferences.showFps;
     byId('soundEffects').checked = preferences.sound;
     for (const id of multipliers) byId(id).value = preferences[id] / 100;

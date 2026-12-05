@@ -138,28 +138,25 @@ test('High DPI and Performance mode independently control scene resolution', asy
   assert.equal(canvas.style.width, '800px');
 });
 
-test('Show milliseconds displays active dungeon time and freezes it during pause', async t => {
+test('HUD clock shows whole seconds of active dungeon time and freezes during pause', async t => {
   storage(t);
-  const prefs = loadPreferences();
-  assert.equal(prefs.showMilliseconds, false);
-  storePreferences({...prefs, showMilliseconds: true});
   const {startNewRun, enterFloor, frame, game, elements} = await gameFixture();
   let now = 100;
   t.mock.method(performance, 'now', () => now);
   startNewRun();
   const clock = elements.get('dungeonTime');
-  assert.equal(clock.textContent, '00:00:00.000');
+  assert.equal(clock.textContent, '00:00');
   now += 5000;
   enterFloor(1, false);
   now += 1007;
   frame(now);
-  assert.equal(clock.textContent, '00:00:01.007');
+  assert.equal(clock.textContent, '00:01');
   game.setPaused(true);
   now += 5000;
   frame(now);
-  assert.equal(clock.textContent, '00:00:01.007');
+  assert.equal(clock.textContent, '00:01');
   game.setPaused(false);
   now += 993;
   frame(now);
-  assert.equal(clock.textContent, '00:00:02.000');
+  assert.equal(clock.textContent, '00:02');
 });

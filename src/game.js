@@ -1,10 +1,10 @@
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=26';
 import { createAchievementUI } from './ui.js?v=28';
-import { bindHud } from './hud.js?v=92';
-import { bindSettings } from './settings.js?v=87';
-import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=88';
+import { bindHud } from './hud.js?v=98';
+import { bindSettings } from './settings.js?v=88';
+import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=83';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=97';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=100';
 import { SFX } from './audio.js?v=26';
 import { createCombat } from './combat.js?v=91';
 import {
@@ -25,8 +25,9 @@ const ui = Object.fromEntries([
   'gameCanvas', 'hud', 'touchControls', 'titleOverlay', 'endOverlay', 'endAttackHint',
   'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
+  'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
   'lampPill', 'headPill', 'shoePill', 'crownPill', 'jewelPill', 'sovereignBadge', 'buffBanner', 'buffName',
-  'buffFill', 'toastBanner', 'toastTitle', 'toastDesc', 'interactLabel', 'interactKey', 'interactGlyph', 'interactionPrompt', 'btnInteract', 'btnAttack',
+  'buffFill', 'toastBanner', 'toastTitle', 'toastDesc', 'interactLabel', 'interactKey', 'promptGlyph', 'interactGlyph', 'interactionPrompt', 'btnInteract', 'btnAttack',
   'btnMute', 'game-root', 'btnDash', 'dashCooldownRing', 'attackCooldownRing', 'endTitle', 'endSubtitle', 'endMode', 'endRank', 'endLoadout',
   'endDepth', 'endTime', 'endGold', 'endNote', 'btnStartGame', 'btnPlayAgain', 'btn-pause', 'pause-overlay', 'btn-resume', 'resumeIcon', 'pause-title', 'pause-hint', 'shrine-confirm', 'btn-shrine-accept', 'btn-shrine-cancel'
 ].map(id => [id, hasDOM ? document.getElementById(id) : null]));
@@ -37,7 +38,7 @@ const openLedger = hasDOM ? bindLedger(() => preferences.keys) : null;
 let lastEntry;
 let activeSince = null;
 let elapsedMs = 0;
-let displayedTimeMs = -1;
+let displayedSeconds = -1;
 const game = {
   achievements: createAchievementState(),
   mode: 'title', paused: false, setPaused, togglePause, tavernSpeechIdx: 0, time: 0, hitStop: 0, shake: 0,
@@ -148,11 +149,10 @@ function syncPauseUi() {
 
 function refreshDungeonTime() {
   const runningMs = activeSince === null ? 0 : performance.now() - activeSince;
-  const precision = preferences.showMilliseconds ? 1 : 1000;
-  const timeMs = Math.floor((elapsedMs + runningMs) / precision) * precision;
-  if (timeMs === displayedTimeMs) return;
-  displayedTimeMs = timeMs;
-  ui.dungeonTime.textContent = formatTime(timeMs, preferences.showMilliseconds);
+  const seconds = Math.floor((elapsedMs + runningMs) / 1000);
+  if (seconds === displayedSeconds) return;
+  displayedSeconds = seconds;
+  ui.dungeonTime.textContent = formatTime(seconds * 1000);
 }
 
 function updateDungeonClock() {
@@ -226,6 +226,7 @@ function acceptShrineConfirmation() {
   game.pendingShrine = null;
   setPaused(false);
   SFX.gravelordChime();
+  refreshHud();
   updatePrompt();
 }
 
@@ -603,8 +604,12 @@ function findInteraction() {
 function updatePrompt() {
   const interaction = game.mode === 'play' && !game.paused ? findInteraction() : null;
   const label = interaction?.label || '';
-  const glyph = '#use-' + (interaction?.icon || 'box');
-  if (ui.interactGlyph.getAttribute('href') !== glyph) ui.interactGlyph.setAttribute('href', glyph);
+  const icon = interaction?.icon || 'box';
+  const src = './assets/hud/controls/' + icon + '.png?v=2';
+  if (ui.interactGlyph.getAttribute('src') !== src) {
+    ui.interactGlyph.setAttribute('src', src);
+    ui.promptGlyph.setAttribute('src', src);
+  }
   const disabled = !interaction?.available || game.time < game.nextInteraction;
   if (ui.interactLabel.textContent !== label) ui.interactLabel.textContent = label;
   if (ui.interactionPrompt.hidden !== !label) ui.interactionPrompt.hidden = !label;
@@ -904,6 +909,10 @@ function applyMagicBonus(bonusId = null) {
     spawnParticles(p.x, p.y, color, 16, 110);
     floatText(p.x, p.y - 16, healed > 0 ? '+' + healed + ' HP' : 'FULL HP!', '#59ff88');
     toast(bonus.name, bonus.desc);
+    const icon = document.createElement('img');
+    icon.src = './assets/hud/effect_' + bonus.id + '.png';
+    icon.alt = '';
+    ui.toastTitle.prepend(icon);
     refreshHud();
     return;
   }
@@ -1435,9 +1444,6 @@ function applyAudioPreference() {
 }
 
 function applyPreferences() {
-  ui['game-root'].classList.toggle('show-fps', preferences.showFps);
-  displayedTimeMs = -1;
-  refreshDungeonTime();
   const keys = preferences.keys;
   ui.interactKey.textContent = keyLabel(keys.interact[0]);
   applyAudioPreference();

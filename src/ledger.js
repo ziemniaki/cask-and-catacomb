@@ -4,7 +4,7 @@ import { lootLocker } from './lootlocker-config.js';
 import { fetchRunPage, submitRun } from './lootlocker.js?v=28';
 import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=26';
 import { gearIcon, spriteIcon } from './item-icons.js?v=82';
-import { pick } from './util.js?v=26';
+import { compactGold, pick } from './util.js?v=27';
 
 const NAME_KEY = 'cask_catacomb_name_v1';
 const RUN_PREFIX = 'cask_catacomb_runs/';
@@ -37,19 +37,19 @@ export function favourite(usage, fallback) {
   return best;
 }
 
-const compactGold = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
-export const formatGold = value => compactGold.format(Math.min(value, MAX_BOARD_GOLD)).replace('K', 'k');
+export const formatGold = value => compactGold(Math.min(value, MAX_BOARD_GOLD));
 
-function clockTime(ms, showMilliseconds) {
+function clockTime(ms, showMilliseconds, showHours) {
   const total = Math.floor(ms / 1000);
-  const clock = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
-    .map(part => String(part).padStart(2, '0')).join(':');
+  const parts = [Math.floor(total / 60) % 60, total % 60];
+  if (showHours) parts.unshift(Math.floor(total / 3600));
+  const clock = parts.map(part => String(part).padStart(2, '0')).join(':');
   return showMilliseconds ? clock + '.' + String(ms % 1000).padStart(3, '0') : clock;
 }
 
-export function formatTime(elapsedMs, showMilliseconds = false) {
+export function formatTime(elapsedMs) {
   const ms = Math.min(Math.floor(elapsedMs), (MAX_BOARD_SECONDS + 1) * 1000 - 1);
-  return clockTime(ms, showMilliseconds);
+  return clockTime(ms, false, ms >= 3_600_000);
 }
 
 function saveRun(run) {
@@ -153,9 +153,8 @@ function fitScoreColumns(rows) {
   const seconds = new Set(Array.from(times, ms => Math.floor(ms / 1000)));
   const showMilliseconds = seconds.size < times.size;
   const fields = rows.map(({run, duration, gold}) => {
-    const clock = clockTime(run.elapsedMs, showMilliseconds);
     const time = document.createElement('span');
-    time.textContent = showHours ? clock : clock.slice(3);
+    time.textContent = clockTime(run.elapsedMs, showMilliseconds, showHours);
     duration.replaceChildren(time);
     const coins = document.createElement('span');
     coins.textContent = String(run.coins);
@@ -169,7 +168,7 @@ function fitScoreColumns(rows) {
   if (hideMilliseconds) {
     for (const {time} of fields) time.textContent = time.textContent.split('.')[0];
   }
-  for (const {coins, run} of compactCoins) coins.textContent = compactGold.format(run.coins).replace('K', 'k');
+  for (const {coins, run} of compactCoins) coins.textContent = compactGold(run.coins);
 }
 
 function renderRow(run, rank, currentId) {
