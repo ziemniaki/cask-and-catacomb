@@ -6,13 +6,13 @@ import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferenc
 import { runFate } from './fate.js?v=83';
 import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=97';
 import { SFX } from './audio.js?v=26';
-import { createCombat } from './combat.js?v=85';
+import { createCombat } from './combat.js?v=87';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollPotionColors, rollScrollQuest, rollDungeonTheme, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=26';
 import { bindInputs } from './input.js?v=84';
-import { createRenderer } from './render.js?v=90';
+import { createRenderer } from './render.js?v=92';
 import { buildAllSprites } from './sprites.js?v=26';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {

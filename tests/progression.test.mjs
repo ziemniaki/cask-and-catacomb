@@ -1484,9 +1484,97 @@ test('Moonshine reverses walking and dashing and expires normally', async () => 
   p.dashTime=0;p.buff.timer=0.01;updatePlayer(0.02);assert.equal(p.buff,null);assert(p.vx>0);
 });
 
+test('mob contact follows the animated body, and disabled enemies cannot deal touch damage', () => {
+  for (const [type, dx, dy, state] of [
+    ['bat', 0, 13, 'chase'], ['knight', 21, 0, 'chase'], ['gravelord', -28, -19, 'chase'],
+    ['minotaur', 0, 0, 'stunned'], ['wraith', 0, 0, 'materializing']
+  ]) {
+    const {player, enemy, combat} = meleeFixture('sword', type);
+    Object.assign(enemy, {x: 240, y: 240, spd: 0, atkCd: 10, state, stateT: 1, animT: 0.57});
+    Object.assign(player, {x: 240 + dx, y: 240 + dy, invuln: 0});
+    const hp = player.hp;
+    combat.updateEnemies(1/60);
+    assert.equal(player.hp, hp, type);
+    assert(!player.grabbedBy, type);
+    player.x = enemy.x;
+    player.y = enemy.y;
+    enemy.state = 'chase';
+    combat.updateEnemies(1/60);
+    assert(type === 'knight' ? player.grabbedBy === enemy : player.hp < hp, type);
+  }
+});
+
+test('Zombie claws miss across the old gap and connect inside the visible swipe for every variant', () => {
+  for (const [initial, crowned] of [[false,false], [true,false], [true,true]]) {
+    for (const buffs of [['hp','dmg'], ['hp','spd'], ['dmg','spd']]) {
+      for (const [distance, shouldHit] of [[35,false], [32,true]]) {
+        const {player, game, combat} = meleeFixture('sword');
+        const mob = makeEnemy('zombie', {x: player.x - distance, y: player.y}, 1, initial, false, crowned);
+        Object.assign(mob, {atkCd: 0, animT: 0, spd: 0, wardenBuffs: initial ? buffs : null});
+        game.curFloor.enemies = [mob];
+        player.invuln = 0;
+        const hp = player.hp;
+        combat.updateEnemies(1/60);
+        assert.equal(game.slashes.length, 1);
+        assert.equal(player.hp < hp, shouldHit, mob.name + ' at ' + distance);
+      }
+    }
+  }
+});
+
+test('both facings of the Warden and Crowned Zombie include the embedded cleaver in their hitbox', async () => {
+  const {bodyHitTime} = await import('../src/enemy-body.js?v=2');
+  for (const boss of [false,true]) {
+    const mob = makeEnemy('zombie', {x: 240, y: 240}, 1, true, false, boss);
+    mob.animT = 0;
+    for (const facing of [-1,1]) {
+      mob.facing = facing;
+      const size = Math.round(mob.size * 18 / 16);
+      const top = Math.floor(-size / 2);
+      const x = mob.x + facing * (top + Math.floor(size * 13 / 18) + 0.5);
+      const y = mob.y + top + 0.5;
+      assert.equal(bodyHitTime(mob, x, y, 0, 0, 0), 0);
+      assert.equal(bodyHitTime(mob, x, y - 1, 0, 0, 0), Infinity);
+    }
+  }
+});
+
+test('a swing can hit the visible edge of a large enemy while aiming at another mob', () => {
+  const {player, enemy, game, combat} = meleeFixture('sword', 'bat');
+  enemy.x = player.x + 12;
+  const boss = makeEnemy('gravelord', {x: player.x + 10, y: player.y + 28}, 1);
+  game.curFloor.enemies.push(boss);
+  combat.attack();
+  assert.equal(game.slashes[0].angle, 0);
+  assert(boss.hp < boss.maxHp);
+});
+
+test('player shots sweep from launch to impact in travel order and stop at walls', () => {
+  const {player, enemy, game, combat} = meleeFixture('bow', 'bat');
+  enemy.x = player.x + 1;
+  enemy.animT = 0;
+  combat.attack();
+  combat.updateProjectiles(1/60);
+  assert(enemy.hp < enemy.maxHp, 'point-blank target between the archer and muzzle');
+
+  const nearer = makeEnemy('bat', {x: 245, y: 240}, 1);
+  const behindWall = makeEnemy('bat', {x: 296, y: 240}, 1);
+  Object.assign(enemy, {x: 258, y: 240});
+  game.curFloor.enemies = [behindWall, enemy, nearer];
+  game.curFloor.grid[9][11] = game.curFloor.grid[10][11] = T.WALL;
+  for (const hits of [1, 2, 3]) {
+    game.projectiles = [{from:'player', kind:'bullet', weaponId:'colt', x:228, y:237,
+      vx:430, vy:0, hit:new Set(), dmg:1, pierce:hits, life:1}];
+    for (const mob of game.curFloor.enemies) Object.assign(mob, {hp: 10, animT: 0, knockResist: 1});
+    combat.updateProjectiles(0.18);
+    assert.deepEqual(game.curFloor.enemies.map(mob => mob.hp), [10, hits > 1 ? 9 : 10, 9]);
+    assert.equal(game.projectiles.length, 0);
+  }
+});
+
 test('Knight seizes and holds without contact spam or knockback, remains attackable and releases on death or phase', () => {
   const {player:p,enemy,game,combat}=meleeFixture('sword','knight');
-  enemy.x=p.x+17;enemy.atkCd=0;enemy.shieldUp=true;enemy.vx=100;enemy.vy=30;
+  enemy.x=p.x+10;enemy.atkCd=0;enemy.shieldUp=true;enemy.vx=100;enemy.vy=30;
   freezeFloorArea(game.curFloor,enemy.x,enemy.y,50,16);
   combat.updateEnemies(1/60);
   assert.equal(p.grabbedBy,enemy);assert.equal(enemy.grabbing,true);assert.equal(enemy.shieldUp,false);
@@ -1498,7 +1586,7 @@ test('Knight seizes and holds without contact spam or knockback, remains attacka
   combat.damageEnemy(enemy,1,1000,1000);assert.deepEqual([enemy.x,enemy.y],pos);
   p.atkCd=game.hitStop=0;const before=enemy.hp;combat.attack();assert(enemy.hp<before);
   combat.damageEnemy(enemy,999);assert.equal(p.grabbedBy,null);assert.equal(enemy.grabbing,false);
-  const second=makeEnemy('knight',{x:p.x+17,y:p.y},1);game.curFloor.enemies=[second];p.invuln=0;
+  const second=makeEnemy('knight',{x:p.x+10,y:p.y},1);game.curFloor.enemies=[second];p.invuln=0;
   combat.updateEnemies(1/60);assert.equal(p.grabbedBy,second);
   p.buff={id:'phase'};combat.updateEnemies(1/60);assert.equal(p.grabbedBy,null);assert.equal(second.grabbing,false);
   p.grabbedBy=second;game.curFloor.enemies=[];combat.updateEnemies(1/60);assert.equal(p.grabbedBy,null);
@@ -1508,7 +1596,7 @@ test('grappling prevents walking, Katana steps and Colt recoil but permits attac
   const {gameFixture}=await import('./game-fixture.mjs');
   const {game,createPlayer,enterFloor,updatePlayer,input,combat,applyMagicBonus}=await gameFixture();
   game.mode='play';game.player=createPlayer();enterFloor(0,false);const p=game.player;
-  p.x=200;p.y=170;const knight=makeEnemy('knight',{x:217,y:170},3);knight.hp=1000;game.curFloor.enemies=[knight];
+  p.x=200;p.y=170;const knight=makeEnemy('knight',{x:210,y:170},3);knight.hp=1000;game.curFloor.enemies=[knight];
   combat.updateEnemies(1/60);assert.equal(p.grabbedBy,knight);
   input.movement=()=>({x:1,y:0});input.attacking=()=>true;
   for(const id of ['sword','katana','colt']) {

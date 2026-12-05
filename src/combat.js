@@ -1,14 +1,38 @@
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=2';
 import { recordAchievementEvent } from './achievements.js?v=26';
 import { SFX } from './audio.js?v=26';
 import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=26';
 import { TILE, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
-  stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, makeEnemy, moveWithCollision,
+  stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
 } from './world.js?v=84';
 
 const angleTo = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+// Walk the tile boundaries in travel order so a projectile can hit a body
+// before a wall in the same tick, including on a diagonal through a tile corner.
+function firstShotWall(floor, x, y, dx, dy) {
+  let tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+  if (isTileSolid(floor, tx, ty)) return {time: 0, hitX: true, hitY: true};
+  const sx = Math.sign(dx), sy = Math.sign(dy);
+  const stepX = dx ? TILE / Math.abs(dx) : Infinity;
+  const stepY = dy ? TILE / Math.abs(dy) : Infinity;
+  let nextX = dx ? ((tx + Number(dx > 0)) * TILE - x) / dx : Infinity;
+  let nextY = dy ? ((ty + Number(dy > 0)) * TILE - y) / dy : Infinity;
+  while (Math.min(nextX, nextY) <= 1) {
+    const time = Math.min(nextX, nextY);
+    const crossX = nextX === time, crossY = nextY === time;
+    const hitX = crossX && isTileSolid(floor, tx + sx, ty);
+    const hitY = crossY && isTileSolid(floor, tx, ty + sy);
+    if (hitX || hitY) return {time, hitX, hitY};
+    if (crossX) { tx += sx; nextX += stepX; }
+    if (crossY) { ty += sy; nextY += stepY; }
+    if (crossX && crossY && isTileSolid(floor, tx, ty)) return {time, hitX: true, hitY: true};
+  }
+  return null;
+}
 
 function pointToSegment(px, py, x1, y1, x2, y2) {
   const lengthSq = (x2 - x1) ** 2 + (y2 - y1) ** 2;
@@ -365,12 +389,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
     for (const e of [...f.enemies]) {
       if (e.hp <= 0) continue;
-      const d = dist(p.x, p.y, e.x, e.y);
       if (w.phasing) {
-        if (pointToSegment(e.x, e.y, p.x, p.y, tipX, tipY) > e.size * 0.65 + 12) continue;
+        if (bodyHitTime(e, p.x, p.y, tipX - p.x, tipY - p.y, 8) === Infinity) continue;
       } else {
-        if (d > w.range + e.size * 0.55 || !hasLineOfSight(f, p.x, p.y, e.x, e.y)) continue;
-        if (d >= 14 && Math.abs(angleDiff(angleTo(p, e), angle)) > w.arc * 0.58) continue;
+        if (!swingHitsBody(e, p, angle, w.arc, w.range) || !hasLineOfSight(f, p.x, p.y, e.x, e.y)) continue;
       }
       const critical = Math.random() < critChance;
       const fireWeakness = w.id === 'flame' && e.type === 'mummy' ? 1.8 : 1;
@@ -446,12 +468,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function firePlayerShot(angle, speed, props) {
     const p = game.player;
-    const f = game.curFloor;
     const vx = Math.cos(angle), vy = Math.sin(angle);
-    const muzzleX = p.x + vx * 10, muzzleY = p.y + vy * 10;
-    const clear = hasLineOfSight(f, p.x, p.y, muzzleX, muzzleY);
+    const muzzleX = p.x + 10 * vx, muzzleY = p.y + 10 * vy;
+    const clear = hasLineOfSight(game.curFloor, p.x, p.y, muzzleX, muzzleY);
     game.projectiles?.push({
       from: 'player', weaponId: activeWeapon(p).id, x: clear ? muzzleX : p.x, y: clear ? muzzleY : p.y,
+      launchOrigin: {x: p.x, y: p.y},
       vx: vx * speed, vy: vy * speed, hit: new Set(), ...props
     });
   }
@@ -473,7 +495,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     particles(x, y, '#48f5ff', 10, 100);
 
     for (const e of [...f.enemies]) {
-      if (e.hp > 0 && pointToSegment(e.x, e.y, p.x, p.y, x, y) <= e.size * 0.62 + 6 &&
+      if (e.hp > 0 && bodyHitTime(e, p.x, p.y, x - p.x, y - p.y, 3) !== Infinity &&
           hasLineOfSight(f, p.x, p.y, e.x, e.y)) {
         damageEnemy(e, w.dmg * multiplier * (critical ? 1.5 : 1), p.fx * 110, p.fy * 110, critical);
       }
@@ -1229,8 +1251,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         if (visible && d < 36 && e.atkCd <= 0) {
           e.atkCd = 0.95;
           moveWithCollision(f, e, Math.cos(angle) * 8, Math.sin(angle) * 8, radius);
-          game.slashes?.push({ x: e.x, y: e.y, angle, arc: 1.4, range: 26, color: '#8fd175', life: 0.12, maxLife: 0.12 });
-          if (p.buff?.id !== 'phase' && dist(e.x, e.y, p.x, p.y) < 32 && hasLineOfSight(f, e.x, e.y, p.x, p.y)) {
+          const clawReach = 20;
+          game.slashes?.push({ x: e.x, y: e.y, angle, arc: 1.4, range: clawReach, color: '#8fd175', life: 0.12, maxLife: 0.12 });
+          if (p.buff?.id !== 'phase' && dist(e.x, e.y, p.x, p.y) <= clawReach + 2.5 + 4 && hasLineOfSight(f, e.x, e.y, p.x, p.y)) {
             damagePlayer(e.dmg, e);
           }
         }
@@ -1424,7 +1447,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           break;
         }
         if (!p.grabbedBy && p.buff?.id !== 'phase' && p.dashTime <= 0 &&
-            visible && d < 22) {
+            visible && touchesPlayer(e, p)) {
           e.grabbing = true;
           e.shieldUp = false;
           e.vx = 0;
@@ -1573,9 +1596,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
     }
 
-    if (e.grabbing) return;
+    if (e.grabbing || e.state === 'stunned' || e.state === 'materializing') return;
     if (e.ai === 'thief' && e.state === 'flee') return;
-    if (p.buff?.id === 'phase' || dist(e.x, e.y, p.x, p.y) >= e.size * 0.45 + 7 ||
+    if (p.buff?.id === 'phase' || !touchesPlayer(e, p) ||
         !hasLineOfSight(f, e.x, e.y, p.x, p.y)) return;
     if (!damagePlayer(e.dmg, e) || game.mode !== 'play') return;
 
@@ -1682,6 +1705,30 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     checkClearance();
   }
 
+  function hitEnemiesAlongShot(shot, origin, dx, dy, wallTime) {
+    const f = game.curFloor;
+    let hits;
+    for (const e of f.enemies) {
+      if (e.hp <= 0 || shot.hit.has(e)) continue;
+      const t = bodyHitTime(e, origin.x, origin.y, dx, dy, 2);
+      if (t < wallTime) (hits ??= []).push({e, t});
+    }
+    if (!hits) return false;
+    hits.sort((a, b) => a.t - b.t);
+    for (const {e, t} of hits) {
+      const ix = origin.x + dx * t, iy = origin.y + dy * t;
+      if (!hasLineOfSight(f, ix, iy, e.x, e.y)) continue;
+      shot.hit.add(e);
+      if (shot.slow) {
+        e.slowT = Math.max(e.slowT || 0, shot.slow);
+        e.burnT = 0;
+      }
+      damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, 'weapon', shot.weaponId);
+      if (--shot.pierce <= 0) return true;
+    }
+    return false;
+  }
+
   function updateProjectiles(dt) {
     const f = game.curFloor;
     const p = game.player;
@@ -1705,14 +1752,20 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         shot.vy = Math.sin(next) * speed;
       }
       const x = shot.x + shot.vx * dt, y = shot.y + shot.vy * dt;
-      const hitX = isPointSolid(f, x, shot.y);
-      const hitY = isPointSolid(f, shot.x, y);
-      if (!hasLineOfSight(f, shot.x, shot.y, x, y) || hitX || hitY) {
+      const origin = shot.launchOrigin || shot;
+      const dx = x - origin.x, dy = y - origin.y;
+      const wall = firstShotWall(f, origin.x, origin.y, dx, dy);
+      if (shot.launchOrigin) shot.launchOrigin = null;
+      if (shot.from === 'player' && hitEnemiesAlongShot(shot, origin, dx, dy, wall?.time ?? Infinity)) {
+        shots.splice(i, 1);
+        continue;
+      }
+      if (wall) {
         particles(shot.x, shot.y, shot.color, 5, 65);
         if (shot.bounces > 0) {
           shot.bounces--;
-          if (hitX || !hitY) shot.vx *= -1;
-          if (hitY || !hitX) shot.vy *= -1;
+          if (wall.hitX) shot.vx *= -1;
+          if (wall.hitY) shot.vy *= -1;
           SFX.hit();
         } else shots.splice(i, 1);
         continue;
@@ -1723,20 +1776,6 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (shot.from === 'player') {
         for (const prop of (f.props || [])) {
           if (prop.hp > 0 && dist(x, y, prop.x, prop.y) < 12 && hasLineOfSight(f, x, y, prop.x, prop.y)) breakProp(prop);
-        }
-        for (const e of [...f.enemies]) {
-          if (e.hp <= 0 || shot.hit.has(e) || dist(x, y, e.x, e.y) >= e.size * 0.55 + 4 ||
-              !hasLineOfSight(f, x, y, e.x, e.y)) continue;
-          shot.hit.add(e);
-          if (shot.slow) {
-            e.slowT = Math.max(e.slowT || 0, shot.slow);
-            e.burnT = 0;
-          }
-          damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, 'weapon', shot.weaponId);
-          if (--shot.pierce <= 0) {
-            shots.splice(i, 1);
-            break;
-          }
         }
       } else if (dist(x, y, p.x, p.y) < (shot.kind === 'voidOrb' ? 11 : 9) && hasLineOfSight(f, x, y, p.x, p.y)) {
         if (p.shoes === 'hazmat' && (shot.kind === 'acid' || shot.kind === 'venom')) {

@@ -1,3 +1,5 @@
+import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=2';
 import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=26';
 import { SPRITES } from './sprites.js?v=26';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
@@ -79,46 +81,6 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     });
     vialSpriteCache.set(key, c);
     return c;
-  }
-
-  const NO_RECOLOR_WARDENS = new Set(['vampire', 'knight', 'gravelord', 'glArbalist', 'glSludge', 'glTickDrone']);
-  function wardenBuffKey(buffs) {
-    const hasHp = buffs.includes('hp');
-    const hasDmg = buffs.includes('dmg');
-    const hasSpd = buffs.includes('spd');
-    if (hasHp && hasDmg) return 'hp_dmg';
-    if (hasHp && hasSpd) return 'hp_spd';
-    return 'dmg_spd';
-  }
-
-  function getEnemySprite(enemy) {
-    let sprite = enemy.sprite;
-    if (enemy.type === 'bat') {
-      sprite = Math.floor(enemy.animT * 8) % 2 ? 'en_bat1' : 'en_bat0';
-    } else if (enemy.type === 'vampire') {
-      sprite = Math.floor(enemy.animT * 3.5) % 2 ? 'en_vampire1' : 'en_vampire';
-    } else if (enemy.type === 'gravelord') {
-      sprite = Math.floor(enemy.animT * 3) % 2 ? 'en_gravelord1' : 'en_gravelord0';
-    } else if (enemy.type === 'glTickDrone') {
-      sprite = Math.floor(enemy.animT * 12) % 2 ? 'en_gl_tickdrone1' : 'en_gl_tickdrone0';
-    } else if (enemy.type === 'glArbalist') {
-      sprite = 'en_gl_arbalist';
-    } else if (enemy.type === 'glSludge') {
-      sprite = 'en_gl_sludge';
-    } else if (enemy.type === 'knight') {
-      sprite = enemy.grabbing ? 'en_knight1' : 'en_knight0';
-    } else if (enemy.type === 'thief') {
-      // Walks faster when running away or moving actively
-      const rate = enemy.state === 'flee' ? 10 : 5;
-      sprite = Math.floor(enemy.animT * rate) % 2 ? 'en_thief1' : 'en_thief0';
-    } else if (enemy.type === 'dynamiter') {
-      sprite = Math.floor(enemy.animT * 11) % 2 ? 'en_dynamiter1' : 'en_dynamiter0';
-    }
-    return sprite;
-  }
-
-  function getEnemyBob(enemy) {
-    return Math.sin(enemy.animT * 8) * (enemy.ai === 'bat' || enemy.ai === 'lich' ? 2.2 : 1);
   }
 
   const wardenSpriteCache = new Map();
@@ -241,59 +203,11 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     }
     g.putImageData(img, 0, 0);
 
-    // Bake distinct species visual modifications directly onto the cached 18x18 sprite
-    const px = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    if (!useClassicRamp) {
-      if (enemyType === 'zombie') {
-        // Iron cleaver / spike lodged into the zombie's head + ragged shoulder bone
-        px('#121018', 11, 0, 4, 4);
-        px('#b8c4d4', 12, 1, 2, 2);
-        px('#9e2432', 11, 3, 2, 1);
-        px(buffTrim, 4, 9, 2, 1);
-      } else if (enemyType === 'knight' || enemyType === 'crossbowman') {
-        // Horned gothic helm spikes + buff-colored plume/shoulder trim
-        px('#100c14', 3, 1, 2, 3); px('#d6dce6', 3, 1, 1, 2);
-        px('#100c14', 13, 1, 2, 3); px('#d6dce6', 14, 1, 1, 2);
-        px(buffTrim, 7, 0, 4, 2);
-        px(buffTrim, 2, 8, 2, 2); px(buffTrim, 14, 8, 2, 2);
-      } else if (enemyType === 'ogre') {
-        // Prominent white tusks + spiked iron pauldron
-        px('#f5ebd6', 5, 6, 1, 2); px('#f5ebd6', 12, 6, 1, 2);
-        px('#121018', 0, 7, 3, 4); px('#8b96a6', 1, 7, 2, 2); px(buffTrim, 1, 9, 2, 1);
-      } else if (enemyType === 'minotaur') {
-        // Longer blood-tipped horns + bright brass nose ring
-        px('#f5ebd6', 0, 0, 2, 2); px('#d9263e', 0, 0, 1, 1);
-        px('#f5ebd6', 16, 0, 2, 2); px('#d9263e', 17, 0, 1, 1);
-        px('#ffd84d', 8, 7, 2, 2);
-      } else if (enemyType === 'wolf' || enemyType === 'bear') {
-        // Pale fangs + spiked iron collar with buff gem
-        px('#f5f7fa', 6, 7, 1, 2); px('#f5f7fa', 11, 7, 1, 2);
-        px('#1c1824', 5, 9, 8, 2); px(buffTrim, 8, 9, 2, 2);
-      } else if (enemyType === 'bat') {
-        // Sharp crimson-tipped bat wings
-        px(buffTrim, 0, 3, 2, 2); px(buffTrim, 16, 3, 2, 2);
-      } else if (enemyType === 'sludge' || enemyType === 'spitter') {
-        // Toxic dorsal spines & glowing poison bubbles
-        px('#b8ff6b', 6, 1, 1, 2); px('#b8ff6b', 11, 1, 1, 2);
-        px(buffTrim, 4, 8, 2, 2); px(buffTrim, 12, 9, 2, 2);
-      } else if (enemyType === 'mummy') {
-        // Tarnished gold funerary collar & tattered aura wrap
-        px('#d9a841', 5, 8, 8, 2); px(buffTrim, 8, 8, 2, 2);
-      } else if (enemyType === 'thief' || enemyType === 'dynamiter') {
-        // Buff-colored bandana/goggle trim & dagger/fuse glint
-        px(buffTrim, 4, 6, 10, 1);
-        px('#ffe866', 15, 7, 2, 2);
-      } else if (enemyType === 'vampire' || enemyType === 'warlock' || enemyType === 'voidWarlock' || enemyType === 'cultist') {
-        // High gothic collar peaks & occult buff rune on chest
-        px('#100a14', 2, 5, 2, 4); px(buffTrim, 3, 6, 1, 3);
-        px('#100a14', 14, 5, 2, 4); px(buffTrim, 14, 6, 1, 3);
-        px(buffTrim, 8, 10, 2, 2);
-      } else if (enemyType === 'lich') {
-        // Extra jagged frost-iron crown prongs
-        px('#4ef5ff', 3, 0, 1, 2); px('#4ef5ff', 13, 0, 1, 2);
-        px(buffTrim, 8, 11, 2, 2);
-      }
-    }
+    paintWardenDetails(enemyType, buffTrim, (color, x, y, w = 1, h = 1) => {
+      g.fillStyle = color;
+      g.fillRect(x, y, w, h);
+    });
+
 
     wardenSpriteCache.set(key, c);
     return c;
@@ -901,17 +815,12 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       if (enemy.state === 'materializing') ctx.globalAlpha = 0.45;
       if (enemy.hurtFlash > 0) {
         ctx.drawImage(getFlashSprite(sprite), Math.floor(-s / 2), Math.floor(-s / 2), s, s);
-      } else if (enemy.isInitial && enemy.wardenBuffs?.length && !NO_RECOLOR_WARDENS.has(enemy.type)) {
-        const bKey = wardenBuffKey(enemy.wardenBuffs);
-        const endsWithFrame = sprite.endsWith('0') || sprite.endsWith('1');
-        const framedKey = endsWithFrame ? `${sprite.slice(0, -1)}_${bKey}${sprite.slice(-1)}` : null;
-        const directKey = `${sprite}_${bKey}`;
-        if (framedKey && SPRITES[framedKey]) {
-          drawSprite(framedKey, 0, 0, s);
-        } else if (SPRITES[directKey]) {
-          drawSprite(directKey, 0, 0, s);
+      } else if (usesWardenSkin(enemy)) {
+        const skin = wardenBodySprite(enemy, sprite);
+        if (skin) {
+          drawSprite(skin, 0, 0, s);
         } else {
-          const ws = Math.round(s * 18 / 16);
+          const ws = wardenSpriteSize(s);
           ctx.drawImage(getWardenSprite(enemy.type, sprite, enemy.wardenBuffs, !!enemy.isFloorBoss), Math.floor(-ws / 2), Math.floor(-ws / 2), ws, ws);
         }
       } else {
@@ -1099,7 +1008,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.strokeStyle = slash.color;
       ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(slash.x, slash.y, slash.range * 0.78, slash.angle - slash.arc / 2, slash.angle + slash.arc / 2);
+      ctx.arc(slash.x, slash.y, slash.range, slash.angle - slash.arc / 2, slash.angle + slash.arc / 2);
       ctx.stroke();
     }
     for (const v of (game.vines || [])) {
