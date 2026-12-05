@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=26';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=27';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -554,15 +554,31 @@ export function updateFloorClearance(floor) {
   return opened;
 }
 
-export function moveWithCollision(floor, entity, dx, dy, radius) {
+export const PROP_HALF = 7;
+export function collidesProps(floor, x, y, radius, prevX = null, prevY = null) {
+  const props = floor?.props;
+  if (!props) return false;
+  const reach = PROP_HALF + radius;
+  for (let i = 0; i < props.length; i++) {
+    const pr = props[i];
+    if (pr.hp <= 0 || (pr.type !== 'barrel' && pr.type !== 'chest')) continue;
+    if (Math.abs(x - pr.x) >= reach || Math.abs(y - pr.y) >= reach) continue;
+    if (prevX !== null && prevY !== null && Math.abs(prevX-pr.x) < reach && Math.abs(prevY-pr.y) < reach &&
+        (x-pr.x)**2 + (y-pr.y)**2 >= (prevX-pr.x)**2 + (prevY-pr.y)**2) continue;
+    return true;
+  }
+  return false;
+}
+
+export function moveWithCollision(floor, entity, dx, dy, radius, blockProps = false) {
   let hitWall = false;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 4));
   for (let i = 0; i < steps; i++) {
     const x = entity.x + dx / steps;
-    if (dx && collidesWorld(floor, x, entity.y, radius)) hitWall = true;
+    if (dx && (collidesWorld(floor, x, entity.y, radius) || (blockProps && collidesProps(floor, x, entity.y, radius, entity.x, entity.y)))) hitWall = true;
     else entity.x = x;
     const y = entity.y + dy / steps;
-    if (dy && collidesWorld(floor, entity.x, y, radius)) hitWall = true;
+    if (dy && (collidesWorld(floor, entity.x, y, radius) || (blockProps && collidesProps(floor, entity.x, y, radius, entity.x, entity.y)))) hitWall = true;
     else entity.y = y;
   }
   return hitWall;

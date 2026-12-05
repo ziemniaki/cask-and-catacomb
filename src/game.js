@@ -1,23 +1,23 @@
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=26';
-import { createAchievementUI } from './ui.js?v=28';
-import { bindHud } from './hud.js?v=98';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=27';
+import { createAchievementUI } from './ui.js?v=29';
+import { bindHud } from './hud.js?v=99';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=83';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=100';
-import { SFX } from './audio.js?v=26';
-import { createCombat } from './combat.js?v=91';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=101';
+import { SFX } from './audio.js?v=27';
+import { createCombat } from './combat.js?v=92';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
-  rollPotionColors, rollScrollQuest, rollDungeonTheme, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=26';
+  rollPotionColors, rollScrollQuest, rollDungeonTheme, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
+} from './content.js?v=27';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=92';
+import { createRenderer } from './render.js?v=93';
 import { buildAllSprites } from './sprites.js?v=26';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=84';
+} from './world.js?v=85';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -237,6 +237,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
+    rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -941,6 +942,10 @@ function updatePlayer(dt) {
     p.vy = 0;
     p.dashTime = 0;
   }
+  p.rollerBounceCdX = Math.max(0, (p.rollerBounceCdX || 0) - dt);
+  p.rollerBounceCdY = Math.max(0, (p.rollerBounceCdY || 0) - dt);
+  p.rollerBoostT = Math.max(0, (p.rollerBoostT || 0) - dt);
+  if (p.shoes !== 'rollers') { p.rollerGrace = 0; p.rollerBoostT = 0; }
   p.atkCd = Math.max(0, p.atkCd - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.invuln = Math.max(0, p.invuln - dt);
@@ -999,18 +1004,23 @@ function updatePlayer(dt) {
   if (p.freezeTimer <= 0 && input.attacking() && activeWeapon(p).level >= MAX_ITEM_LEVEL) combat.attack();
   if (game.mode !== 'play') return;
 
-  const rollerLv = p.shoes === 'rollers' ? itemLevel(p, 'rollers') : 0;
-  const onIce = p.shoes !== 'hazmat' && rollerLv < 5 && isPointOnIce(f, p.x, p.y);
+  const rStats = rollerStats(p);
+  const onIce = p.shoes !== 'hazmat' && !rStats?.iceGrip && isPointOnIce(f, p.x, p.y);
   const hasRollers = p.shoes === 'rollers';
   if (p.freezeTimer > 0 || p.grabbedBy) {
     p.vx = 0;
     p.vy = 0;
     p.dashTime = 0;
   } else if (p.dashTime > 0) {
-    p.dashTime -= dt;
+    const dashDt = Math.min(dt, p.dashTime);
+    const prevX = p.x, prevY = p.y;
+    const dx = p.dashVx * dashDt, dy = p.dashVy * dashDt;
     p.vx = p.dashVx;
     p.vy = p.dashVy;
-    moveWithCollision(f, p, p.dashVx * dt, p.dashVy * dt, PLAYER_RADIUS);
+    if (p.shoes === 'jordans') combat.smashPropsAlong(prevX, prevY, prevX+dx, prevY+dy);
+    moveWithCollision(f, p, dx, dy, PLAYER_RADIUS, true);
+    if (p.shoes === 'jordans') combat.dashStrike(prevX, prevY);
+    p.dashTime = Math.max(0, p.dashTime - dt);
     if (Math.random() < 0.55) {
       const trailColor = p.shoes === 'jordans' ? (Math.random() < 0.5 ? '#ff3b4f' : '#ffffff') : '#6be8ff';
       spawnParticles(p.x, p.y, trailColor, 1, 24);
@@ -1027,13 +1037,9 @@ function updatePlayer(dt) {
       if (sl >= 4) speed *= 1.12;
       else if (sl >= 2) speed *= 1.06;
     }
-    if (p.shoes === 'jordans') {
-      const sl = itemLevel(p, 'jordans');
-      speed *= sl >= 6 ? 1.20 : sl >= 5 ? 1.15 : 1.08;
-    }
-    if (p.shoes === 'rollers') {
-      speed *= rollerLv >= 6 ? 2.2 : rollerLv >= 5 ? 2.0 : rollerLv >= 3 ? 1.85 : 1.65;
-    }
+    const jStats = jordanStats(p);
+    if (jStats) speed *= jStats.moveMult;
+    if (rStats) speed *= rStats.moveMult * (p.rollerBoostT > 0 ? 1 + rStats.bounceBoost : 1);
     const activeWpn = activeWeapon(p);
     if (activeWpn.moveBonus) speed *= activeWpn.moveBonus;
     if (p.buff?.id === 'fast') speed *= 1.55;
@@ -1045,8 +1051,8 @@ function updatePlayer(dt) {
     const targetVx = moving ? x * speed : 0;
     const targetVy = moving ? y * speed : 0;
     if (onIce || hasRollers) {
-      const gripRate = onIce ? 2.4 : (rollerLv >= 2 ? 8.5 : 5.8);
-      const decayBase = onIce ? 0.955 : (rollerLv >= 2 ? 0.85 : 0.89);
+      const gripRate = onIce ? 2.4 : rStats.grip;
+      const decayBase = onIce ? 0.955 : rStats.decay;
       if (moving) {
         const grip = Math.min(1, dt * gripRate);
         p.vx += (targetVx - p.vx) * grip;
@@ -1062,19 +1068,38 @@ function updatePlayer(dt) {
         p.walkAnim += dt * curSpeed / 12;
         const prevX = p.x, prevY = p.y;
         const wantDx = p.vx * dt, wantDy = p.vy * dt;
-        moveWithCollision(f, p, wantDx, wantDy, PLAYER_RADIUS);
-        if (Math.abs(wantDx) > 0.01 && Math.abs((p.x - prevX) - wantDx) > 0.05) p.vx = 0;
-        if (Math.abs(wantDy) > 0.01 && Math.abs((p.y - prevY) - wantDy) > 0.05) p.vy = 0;
+        moveWithCollision(f, p, wantDx, wantDy, PLAYER_RADIUS, true);
+        const blockedX = Math.abs(wantDx) > 0.01 && Math.abs((p.x-prevX)-wantDx) > 0.05;
+        const blockedY = Math.abs(wantDy) > 0.01 && Math.abs((p.y-prevY)-wantDy) > 0.05;
+        if (blockedX) {
+          if (hasRollers && Math.abs(p.vx)>=75 && p.rollerBounceCdX<=0) {
+            p.vx=-p.vx*rStats.bounceKeep;p.rollerBounceCdX=0.08;
+            SFX.rollerBounce?.();spawnParticles(p.x,p.y,'#48f5ff',3,45);
+            if(rStats.bounceBoost>0)p.rollerBoostT=0.25;
+          } else p.vx=0;
+        }
+        if (blockedY) {
+          if (hasRollers && Math.abs(p.vy)>=75 && p.rollerBounceCdY<=0) {
+            p.vy=-p.vy*rStats.bounceKeep;p.rollerBounceCdY=0.08;
+            SFX.rollerBounce?.();spawnParticles(p.x,p.y,'#48f5ff',3,45);
+            if(rStats.bounceBoost>0)p.rollerBoostT=0.25;
+          } else p.vy=0;
+        }
       }
     } else if (moving) {
       p.vx = targetVx;
       p.vy = targetVy;
       p.walkAnim += dt * speed / 12;
-      moveWithCollision(f, p, p.vx * dt, p.vy * dt, PLAYER_RADIUS);
+      moveWithCollision(f, p, p.vx * dt, p.vy * dt, PLAYER_RADIUS, true);
     } else {
       p.vx = 0;
       p.vy = 0;
     }
+  }
+
+  if (rStats) {
+    if (p.vx*p.vx+p.vy*p.vy >= rStats.shieldSpeed*rStats.shieldSpeed) p.rollerGrace=rStats.grace;
+    else p.rollerGrace=Math.max(0,(p.rollerGrace||0)-dt);
   }
 
   if (resolveWallStuck(f, p, PLAYER_RADIUS)) {
@@ -1160,7 +1185,7 @@ function updateAmbience(dt) {
       cat.vx = Math.cos(angle) * speed;
       cat.vy = Math.sin(angle) * speed;
     }
-    moveWithCollision(f, cat, cat.vx * dt, cat.vy * dt, 6);
+    moveWithCollision(f, cat, cat.vx * dt, cat.vy * dt, 6, true);
     if (cat.petCd <= 0 && dist(p.x, p.y, cat.x, cat.y) < 16 &&
         hasLineOfSight(f, p.x, p.y, cat.x, cat.y)) petCat(cat);
   }

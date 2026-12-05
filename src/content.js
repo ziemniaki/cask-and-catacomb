@@ -380,28 +380,28 @@ export const SHOES = {
     "id": "jordans",
     "name": "JORDANS",
     "short": "JORDANS",
-    "desc": "+8% speed and 1.75x dash length.",
+    "desc": "+8% speed, 1.65x dash, -10% dash reload & 4-dmg dash-strike.",
     "sprite": "shoe_jordans",
     "upgrades": [
-      "Tempered: Full 2x dash length.",
-      "Mystic: +15% dash speed.",
-      "Super: 18% faster dash recovery.",
-      "Exalted: +15% total move speed.",
-      "Legendary: +20% total speed, +25% dash speed & +10% crit."
+      "Tempered: 1.85x dash, -18% dash reload & 5 dash damage.",
+      "Mystic: 2.0x dash, +10% move speed, +12% dash speed & 6 dash damage.",
+      "Super: +14% move speed, -28% dash reload, 7 dash damage & breaks Knight shields.",
+      "Exalted: 2.2x dash, +16% move speed, +20% dash speed, -36% reload & 8 dash damage.",
+      "Legendary: 2.4x dash, +20% speed, +28% dash speed, -44% reload, 10 dash damage & +15% crit."
     ]
   },
   "rollers": {
     "id": "rollers",
     "name": "ROLLERS",
     "short": "ROLLERS",
-    "desc": "1.65x speed with constant slight sliding.",
+    "desc": "1.65x skating speed, wall-bounce momentum & contact immunity while moving fast.",
     "sprite": "shoe_rollers",
     "upgrades": [
-      "Tempered: Tighter bearing grip for sharper turns.",
-      "Mystic: 1.85x movement speed.",
-      "Super: +15% dash speed and 8% faster attacks.",
-      "Exalted: 2.0x speed and keeps roller grip on ice rinks.",
-      "Legendary: 2.2x speed and 14% faster attacks."
+      "Tempered: Tighter bearing grip, 84% wall bounce & lower shield speed.",
+      "Mystic: 1.85x speed, 86% wall bounce & easier contact shield.",
+      "Super: 90% wall bounce & 0.25s shield grace on sharp turns.",
+      "Exalted: 2.0x speed, 92% wall bounce & keeps roller grip on ice rinks.",
+      "Legendary: 2.2x speed, 96% wall bounce, 0.40s turn grace & +15% speed burst off bounces."
     ]
   },
   "nokia3310": {
@@ -908,10 +908,11 @@ export function dashCooldown(player) {
     const hl = itemLevel(player, 'hood');
     cd *= hl >= 6 ? 0.55 : hl >= 5 ? 0.65 : 0.80;
   }
-  if (player?.shoes === 'jordans' && itemLevel(player, 'jordans') >= 4) cd *= 0.82;
+  const j = jordanStats(player);
+  if (j) cd *= j.cdMult;
   const w = activeWeapon(player);
   if (w.dashCdMult) cd *= w.dashCdMult;
-  return cd;
+  return Math.max(0.25, cd);
 }
 export function dashSpeed(player) {
   let spd = 290;
@@ -925,12 +926,8 @@ export function dashSpeed(player) {
     if (sl >= 6) spd *= 1.22;
     else if (sl >= 5) spd *= 1.15;
   }
-  if (player?.shoes === 'jordans') {
-    const sl = itemLevel(player, 'jordans');
-    if (sl >= 6) spd *= 1.25;
-    else if (sl >= 3) spd *= 1.15;
-  }
-  if (player?.shoes === 'rollers' && itemLevel(player, 'rollers') >= 4) spd *= 1.15;
+  const j = jordanStats(player);
+  if (j) spd *= j.dashSpdMult;
   const w = activeWeapon(player);
   if (w.dashSpeedBonus) spd *= w.dashSpeedBonus;
   return spd;
@@ -1004,4 +1001,22 @@ export function isWearingLegendaryCrown(player) {
 export function canSpawnCrownJewel(game) {
   const uncollected = (game?.curFloor?.pickups || []).filter(p => p.kind === 'crownJewel').length;
   return Boolean(game?.player && (game.player.crownJewels || 0) + uncollected < MAX_CROWN_JEWELS);
+}
+
+const JORDAN_STATS = Object.freeze([{"moveMult": 1.08, "dashMult": 1.65, "cdMult": 0.9, "dashSpdMult": 1, "dmg": 4, "breaksShield": false, "crit": 0}, {"moveMult": 1.08, "dashMult": 1.85, "cdMult": 0.82, "dashSpdMult": 1, "dmg": 5, "breaksShield": false, "crit": 0}, {"moveMult": 1.1, "dashMult": 2, "cdMult": 0.78, "dashSpdMult": 1.12, "dmg": 6, "breaksShield": false, "crit": 0}, {"moveMult": 1.14, "dashMult": 2, "cdMult": 0.72, "dashSpdMult": 1.12, "dmg": 7, "breaksShield": true, "crit": 0}, {"moveMult": 1.16, "dashMult": 2.2, "cdMult": 0.64, "dashSpdMult": 1.2, "dmg": 8, "breaksShield": true, "crit": 0}, {"moveMult": 1.2, "dashMult": 2.4, "cdMult": 0.56, "dashSpdMult": 1.28, "dmg": 10, "breaksShield": true, "crit": 0.15}].map(Object.freeze));
+export function jordanStats(player) {
+  return player?.shoes === 'jordans' ? JORDAN_STATS[itemLevel(player, 'jordans') - 1] : null;
+}
+
+const ROLLER_STATS = Object.freeze([{"moveMult": 1.65, "grip": 5.8, "decay": 0.89, "shieldSpeed": 135, "bounceKeep": 0.78, "grace": 0, "iceGrip": false, "bounceBoost": 0}, {"moveMult": 1.65, "grip": 8.5, "decay": 0.85, "shieldSpeed": 130, "bounceKeep": 0.84, "grace": 0, "iceGrip": false, "bounceBoost": 0}, {"moveMult": 1.85, "grip": 8.5, "decay": 0.85, "shieldSpeed": 122, "bounceKeep": 0.86, "grace": 0, "iceGrip": false, "bounceBoost": 0}, {"moveMult": 1.85, "grip": 8.5, "decay": 0.85, "shieldSpeed": 118, "bounceKeep": 0.9, "grace": 0.25, "iceGrip": false, "bounceBoost": 0}, {"moveMult": 2, "grip": 8.5, "decay": 0.85, "shieldSpeed": 110, "bounceKeep": 0.92, "grace": 0.25, "iceGrip": true, "bounceBoost": 0}, {"moveMult": 2.2, "grip": 8.5, "decay": 0.85, "shieldSpeed": 102, "bounceKeep": 0.96, "grace": 0.4, "iceGrip": true, "bounceBoost": 0.15}].map(Object.freeze));
+export function rollerStats(player) {
+  return player?.shoes === 'rollers' ? ROLLER_STATS[itemLevel(player, 'rollers') - 1] : null;
+}
+
+export function isRollerProtected(player) {
+  const r = rollerStats(player);
+  if (!r) return false;
+  if ((player.rollerGrace || 0) > 0) return true;
+  const vx = player.vx || 0, vy = player.vy || 0;
+  return vx * vx + vy * vy >= r.shieldSpeed * r.shieldSpeed;
 }

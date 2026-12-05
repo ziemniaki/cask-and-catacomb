@@ -1,7 +1,7 @@
-import { attackBlocked, dashRestricted } from './combat.js?v=91';
+import { attackBlocked, dashRestricted } from './combat.js?v=92';
 import {
   WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, itemLevel, tierName
-} from './content.js?v=26';
+} from './content.js?v=27';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};

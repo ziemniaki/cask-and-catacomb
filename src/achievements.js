@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=26';
+import { WEAPONS } from './content.js?v=27';
 
 export const ACHIEVEMENTS = [
   {
@@ -490,9 +490,13 @@ export const ACHIEVEMENTS = [
     "tier": "odd",
     "pts": 450,
     "desc": "Descended a whole dungeon floor with zero kills."
-  }
+  },
+  { id: 'jordan_kills_1', title: 'Sneakerhead', tier: 'base', pts: 200, desc: 'Five foes flattened by fresh soles.' },
+  { id: 'jordan_kills_2', title: 'Silver Sneakerhead', tier: 'silver', pts: 450, desc: "Fifteen. The leather isn't even scuffed." },
+  { id: 'jordan_kills_3', title: 'Gold Sneakerhead', tier: 'gold', pts: 950, desc: 'Thirty-five. Footwork as a lethal philosophy.' },
+  { id: 'jordan_bowling', title: 'Creased', tier: 'odd', pts: 350, desc: 'Dropped two foes in a single Jordan dash.' }
 ];
-const CHAINS = {"tickDrones": [["spider_hater_1", 10], ["spider_hater_2", 25], ["spider_hater_3", 50]], "fireSwordKills": [["fire_sword_1", 5], ["fire_sword_2", 15], ["fire_sword_3", 35]], "hitlessFloors": [["no_hit_1", 1], ["no_hit_2", 3], ["no_hit_3", 5]], "legendaries": [["legendary_1", 1], ["legendary_2", 2], ["legendary_3", 3]], "catPets": [["meow_1", 5], ["meow_2", 15], ["meow_3", 30]], "selfFire": [["self_fire_1", 3], ["self_fire_2", 10], ["self_fire_3", 20]], "thieves": [["thief_1", 5], ["thief_2", 15], ["thief_3", 30]], "wardens": [["warden_1", 5], ["warden_2", 15], ["warden_3", 35]], "elixirs": [["elixir_1", 3], ["elixir_2", 8], ["elixir_3", 15]], "jewels": [["jewel_1", 1], ["jewel_2", 5], ["jewel_3", 10]], "batsVamps": [["bat_vamp_1", 10], ["bat_vamp_2", 25], ["bat_vamp_3", 55]], "bearhugs": [["bearhug_1", 2], ["bearhug_2", 6], ["bearhug_3", 12]], "chests": [["chest_1", 6], ["chest_2", 16], ["chest_3", 30]], "upgrades": [["upgrade_1", 3], ["upgrade_2", 8], ["upgrade_3", 15]]};
+const CHAINS = {"jordanKills":[["jordan_kills_1",5],["jordan_kills_2",15],["jordan_kills_3",35]],"tickDrones": [["spider_hater_1", 10], ["spider_hater_2", 25], ["spider_hater_3", 50]], "fireSwordKills": [["fire_sword_1", 5], ["fire_sword_2", 15], ["fire_sword_3", 35]], "hitlessFloors": [["no_hit_1", 1], ["no_hit_2", 3], ["no_hit_3", 5]], "legendaries": [["legendary_1", 1], ["legendary_2", 2], ["legendary_3", 3]], "catPets": [["meow_1", 5], ["meow_2", 15], ["meow_3", 30]], "selfFire": [["self_fire_1", 3], ["self_fire_2", 10], ["self_fire_3", 20]], "thieves": [["thief_1", 5], ["thief_2", 15], ["thief_3", 30]], "wardens": [["warden_1", 5], ["warden_2", 15], ["warden_3", 35]], "elixirs": [["elixir_1", 3], ["elixir_2", 8], ["elixir_3", 15]], "jewels": [["jewel_1", 1], ["jewel_2", 5], ["jewel_3", 10]], "batsVamps": [["bat_vamp_1", 10], ["bat_vamp_2", 25], ["bat_vamp_3", 55]], "bearhugs": [["bearhug_1", 2], ["bearhug_2", 6], ["bearhug_3", 12]], "chests": [["chest_1", 6], ["chest_2", 16], ["chest_3", 30]], "upgrades": [["upgrade_1", 3], ["upgrade_2", 8], ["upgrade_3", 15]]};
 const BY_ID = new Map(ACHIEVEMENTS.map(a => [a.id, Object.freeze(a)]));
 const SAVE_KEY = 'cask_catacomb_achievements_v1';
 const SCORE_KEY = 'cask_catacomb_highscore_v1';
@@ -521,7 +525,7 @@ export function updateHighScore(score) {
 export function createAchievementState() {
   return {
     unlockedIds: new Set(), unlockedList: [], runPoints: 0, toastQueue: [],
-    counters: {tickDrones:0,fireSwordKills:0,hitlessFloors:0,catPets:0,distinctCats:new Set(),selfFire:0,thieves:0,wardens:0,elixirs:0,batsVamps:0,bearhugs:0,chests:0,upgrades:0,drunkKills:0,owlKills:0,npcTalks:0,panicPauses:0,totalKills:0,stillTimer:0,runElapsedSec:0},
+    counters: {jordanKills:0,tickDrones:0,fireSwordKills:0,hitlessFloors:0,catPets:0,distinctCats:new Set(),selfFire:0,thieves:0,wardens:0,elixirs:0,batsVamps:0,bearhugs:0,chests:0,upgrades:0,drunkKills:0,owlKills:0,npcTalks:0,panicPauses:0,totalKills:0,stillTimer:0,runElapsedSec:0},
     flags: {neverEquippedShoes:true,neverEquippedHat:true,visitedFloor1:false,tookBlight:false,tookMine:false,tookSelfFire:false,floorDamageTaken:false,floorKills:0,floorClearedRewarded:false},
     floors: new Map(), legendaries: new Set(), catVisits: new Set(), catTypes: new Set(), tavernVisit: 0, lastX: null, lastY: null
   };
@@ -546,6 +550,7 @@ export function recordAchievementEvent(game, event, data = {}) {
   switch(event) {
     case 'enemyKill': {
       const e=data.enemy || {};bump('totalKills');f.floorKills++;
+      if(data.cause==='jordans')bump('jordanKills');
       if(['dynamiter','glTickDrone'].includes(e.type))bump('tickDrones');
       if(data.weaponId==='flame'&&data.cause==='weapon')bump('fireSwordKills');
       if(e.type==='thief'){bump('thieves');if(e.state==='flee')unlock('flee_thief');}
@@ -592,6 +597,7 @@ export function recordAchievementEvent(game, event, data = {}) {
     case 'snailCollect':unlock('snail_find');break;
     case 'gravelordAwaken':unlock('gravelord_wake');break;
     case 'sovereignClear':unlock('sovereign_clear');break;
+    case 'jordanDouble':unlock('jordan_bowling');break;
     case 'pentaPierce':unlock('penta_pierce');break;
     case 'bearhugEscape':bump('bearhugs');break;
     case 'npcTalk':if(game.curFloor?.depth===0){bump('npcTalks');if(c.npcTalks>=10)unlock('npc_spam');}break;

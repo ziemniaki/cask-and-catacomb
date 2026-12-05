@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
 import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=2';
-import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=26';
+import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=27';
 import { SPRITES } from './sprites.js?v=26';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=84';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=85';
 
 export function createRenderer(canvas, {highDpi = true, performanceMode = false} = {}) {
   if (typeof document === 'undefined' || typeof window === 'undefined' || !canvas?.getContext) {
@@ -901,6 +901,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.restore();
     }
     if (p.poisonTimer > 0) circle('#6eff5440', playerX, playerY + 2, 10 + Math.sin(time * 10) * 1.5);
+    if (isRollerProtected(p)) circle('rgba(72, 245, 255, 0.20)', playerX, playerY+1, 11.5+Math.sin(time*18)*1.2);
+    if (p.shoes==='jordans' && p.dashTime>0) circle('rgba(255, 59, 79, 0.26)',playerX,playerY,12);
     shadow(playerX, playerY + 7, 6.5, 3);
     ctx.save();
     ctx.translate(playerX, playerY);

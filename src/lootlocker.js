@@ -1,4 +1,4 @@
-import { runScore, validRun } from './ranking.js?v=28';
+import { runScore, validRun } from './ranking.js?v=29';
 import { lootLocker } from './lootlocker-config.js';
 
 const api = 'https://api.lootlocker.io/game';

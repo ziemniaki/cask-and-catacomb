@@ -1,8 +1,8 @@
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=28';
+import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=29';
 import { lootLocker } from './lootlocker-config.js';
-import { fetchRunPage, submitRun } from './lootlocker.js?v=28';
-import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=26';
+import { fetchRunPage, submitRun } from './lootlocker.js?v=29';
+import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=27';
 import { gearIcon, spriteIcon } from './item-icons.js?v=82';
 import { compactGold, pick } from './util.js?v=27';
 
