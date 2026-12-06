@@ -147,22 +147,26 @@ export const WEAPONS = {
     "type": "melee",
     "minFloor": 2,
     "rare": true,
-    "dmg": 3.5,
-    "range": 112,
+    "dmg": 5.5,
+    "range": 118,
     "arc": 0.65,
-    "cooldown": 0.52,
-    "knock": 120,
+    "cooldown": 0.44,
+    "knock": 135,
     "phasing": true,
-    "color": "#e8d882",
+    "snackPhase": true,
+    "tipRadius": 17,
+    "maxCud": 1,
+    "cudDmg": 6,
+    "color": "#54ff9f",
     "sprite": "wpn_ghostraffe",
     "sound": "ghostraffe",
-    "desc": "Rare spectral giraffe neck that chomps straight through walls.",
+    "desc": "Wall-phasing chomper. Tip jaws deal 1.6x MUNCH crits, yoink loot through walls, and swallow enemy shots to spit wall-piercing Spectral Cud.",
     "upgrades": [
-      "Tempered: +16 extra wall-piercing reach.",
-      "Mystic: 12% faster chomp.",
-      "Super: +1 damage and +10% crit chance.",
-      "Exalted: +20 more reach and +12% dash speed.",
-      "Legendary: +1 damage, 10% faster chomp & CONTINUOUS FIRE!"
+      "Tempered: +16 wall-piercing reach, +0.5 damage & stronger Spectral Cud.",
+      "Mystic: 12% faster chomp and +1.0 damage.",
+      "Super: Holds 2 Spectral Cud charges, wider chomp jaws, +0.5 damage & +10% crit.",
+      "Exalted: +20 more reach, +0.5 damage & +12% dash speed.",
+      "Legendary: +1.0 damage, 10% faster chomp, 3 Cud charges, SWALLOW WHOLE execute & CONTINUOUS FIRE!"
     ]
   },
   "crossbow": {
@@ -826,11 +830,11 @@ export function getWeaponStats(player, weaponId) {
       if (lvl >= 6) { w.dmg += 1; w.crit = (w.crit || 0.08) + 0.07; }
       break;
     case 'ghostraffe':
-      if (lvl >= 2) w.range += 16;
-      if (lvl >= 3) w.cooldown *= 0.88;
-      if (lvl >= 4) { w.dmg += 1; w.crit = (w.crit || 0.08) + 0.10; }
-      if (lvl >= 5) { w.range += 20; w.dashSpeedBonus = 1.12; }
-      if (lvl >= 6) { w.dmg += 1; w.cooldown *= 0.90; }
+      if (lvl >= 2) { w.range += 16; w.dmg += 0.5; w.cudDmg += 1.5; }
+      if (lvl >= 3) { w.cooldown *= 0.88; w.dmg += 1.0; w.cudDmg += 1.5; }
+      if (lvl >= 4) { w.maxCud = 2; w.tipRadius = 20; w.dmg += 0.5; w.crit = (w.crit || 0.08) + 0.10; w.cudDmg += 1.5; }
+      if (lvl >= 5) { w.range += 20; w.dmg += 0.5; w.dashSpeedBonus = 1.12; w.cudDmg += 1.5; }
+      if (lvl >= 6) { w.dmg += 1.0; w.cooldown *= 0.90; w.maxCud = 3; w.swallowWhole = true; w.cudDmg += 2.0; }
       break;
     case 'crossbow':
       if (lvl >= 2) w.cooldown *= 0.88;
@@ -1018,3 +1022,11 @@ export function isRollerProtected(player) {
 
 const SAHUR_STATS = Object.freeze([{"cd": 11, "maxTungs": 1, "hp": 10, "spd": 85, "life": 12, "crateCd": 2.3, "swingsBat": false}, {"cd": 9, "maxTungs": 1, "hp": 14, "spd": 98, "life": 13, "crateCd": 2.1, "swingsBat": false}, {"cd": 7.2, "maxTungs": 2, "hp": 19, "spd": 112, "life": 14, "crateCd": 2, "swingsBat": false}, {"cd": 5.6, "maxTungs": 2, "hp": 26, "spd": 126, "life": 15, "crateCd": 1.7, "swingsBat": false}, {"cd": 4.2, "maxTungs": 3, "hp": 34, "spd": 142, "life": 16, "crateCd": 1.6, "swingsBat": false}, {"cd": 2.8, "maxTungs": 4, "hp": 45, "spd": 162, "life": 18, "crateCd": 1.5, "swingsBat": true}].map(Object.freeze));
 export function sahurStats(player) { return SAHUR_STATS[itemLevel(player, 'mudmud') - 1]; }
+
+export function canGhostYoink(player, item) {
+  switch(item?.kind) {
+    case 'coin': case 'gem': case 'diamond': case 'vial': return true;
+    case 'heart': return !player.ultra && player.hp < player.maxHp;
+    default: return false;
+  }
+}

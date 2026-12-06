@@ -152,14 +152,26 @@ export function defineSprites(sprite) {
     '....okkrkko.....', '...ok.oggo.o....', '......okko......', '.....okko.......',
     '....orro........', '.....oo.........'
   ]);
-  legacySprite('wpn_ghostraffe', {
-    o: '#292218', y: '#e6d27a', l: '#f7f0b2', b: '#8f5d2c',
-    g: '#c5e8c8', e: '#54ff9f', d: '#b59748'
-  }, [
-    '.........b..b...', '.........y..y...', '........oyyyyoo.', '.......oylyyeyyo',
-    '.......oyyylyyyl', '........obyyddoo', '........oyyo....', '.......oybo.....',
-    '......oyyo......', '.....obyo.......', '....oyyo........', '...oybg.........',
-    '..oggg..........', '.og.g...........'
+  const GHOSTRAFFE_PAL = {o:'#141712',b:'#875628',y:'#e3c76b',l:'#faf2b8',d:'#a88438',e:'#54ff9f',g:'#9cf5b2',m:'#1c5e3a',w:'#ffffff'};
+  sprite('wpn_ghostraffe', GHOSTRAFFE_PAL, [
+    '.....oo..oo.....', '.....ob..bo.....', '.....oy..yo.....', '...ooyyyyyyooo..',
+    '..oyllyyeeylllo.', '.oyybyyyeeyllllo', '.oyyyyyddommwwoo', '..oyyyddommmmmo.',
+    '...ooyddoyddddo.', '....oybo.ooooo..', '...oygo.........', '..ogego.........',
+    '.og.go..........', '.o..o...........', '................', '................'
+  ]);
+  sprite('fx_ghostraffe_head_open', GHOSTRAFFE_PAL, [
+    '....oo...oo.......', '....ob...bo.......', '....oy...yo.......', '..ooyyyyyyoooo....',
+    '.oyyllyyeeyllloo..', 'oyybyyyyeeylllloo.', 'oyyyyyyddoommwmwwo', 'oyybyyddommmmmmmmo',
+    '.oyyyddommmmmmmmo.', '..ooyddoommmwmmwwo', '....oooyyddddddddo', '.......oooooooooo.'
+  ]);
+  sprite('fx_ghostraffe_head_shut', GHOSTRAFFE_PAL, [
+    '....oo...oo.......', '....ob...bo.......', '....oy...yo.......', '..ooyyyyyyoooo....',
+    '.oyyllyyeeyllloo..', 'oyybyyyyeeylllloo.', 'oyyyyyyddyyyyllllo', 'oyybyyddyywywywyyo',
+    '.oyyydddddddddddo.', '..ooyyoooooooooo..', '..................', '..................'
+  ]);
+  sprite('proj_cud', {o:'#0c2618',d:'#268c4a',g:'#54ff9f',l:'#c8ffda',w:'#ffffff',y:'#e6d27a'}, [
+    '....oooo....', '..oodggdoo..', '.odggllggdo.', 'odgllwwyggdo',
+    'odglwwllggdo', 'odggllllggdo', '.odggggggdo.', '..ooddddoo..', '....oooo....'
   ]);
   legacySprite('wpn_crossbow', iron, [
     '................', '..........oo....', '.........omlo...', '....oo..omlo....',

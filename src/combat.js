@@ -1,12 +1,12 @@
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=3';
-import { recordAchievementEvent } from './achievements.js?v=28';
-import { SFX } from './audio.js?v=28';
-import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=28';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=4';
+import { recordAchievementEvent } from './achievements.js?v=29';
+import { SFX } from './audio.js?v=29';
+import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=29';
 import { TILE, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=86';
+} from './world.js?v=87';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -408,9 +408,19 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     SFX[w.sound || w.id]();
     if (w.dashStep && !p.grabbedBy) moveWithCollision(f, p, p.fx * w.dashStep, p.fy * w.dashStep, 6.2, true);
     if (w.heatPerSwing) p.heat = Math.min(100, p.heat + w.heatPerSwing);
-    game.slashes?.push({ x: p.x, y: p.y, angle, arc: w.arc, range: w.range, color: w.color, weaponId: w.id, life: w.id === 'ghostraffe' ? 0.22 : 0.14, maxLife: w.id === 'ghostraffe' ? 0.22 : 0.14 });
+    const slash = { x: p.x, y: p.y, angle, arc: w.arc, range: w.range, color: w.color, weaponId: w.id, life: w.id === 'ghostraffe' ? 0.22 : 0.14, maxLife: w.id === 'ghostraffe' ? 0.22 : 0.14 };
+    game.slashes?.push(slash);
+    slash.swallowed=false;slash.cudFired=false;
     const tipX = p.x + Math.cos(angle) * w.range;
     const tipY = p.y + Math.sin(angle) * w.range;
+
+    if(w.snackPhase && (p.ghostCud||0)>0){
+      p.ghostCud--;slash.cudFired=true;SFX.cudSpit();
+      const x=p.x+Math.cos(angle)*14,y=p.y+Math.sin(angle)*14;
+      (game.projectiles ||= []).push({from:'player',weaponId:'ghostraffe',kind:'spectralCud',phasing:true,x,y,launchOrigin:{x:p.x,y:p.y},
+        vx:Math.cos(angle)*330,vy:Math.sin(angle)*330,hit:new Set(),dmg:(w.cudDmg||6)*multiplier,critical:false,pierce:2,bounces:0,color:'#54ff9f',life:.85});
+      particles(x,y,'#54ff9f',7,70);
+    }
 
     let cutCount = 0;
     let cracked = false;
@@ -436,6 +446,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         particles(shot.x, shot.y, shot.color, 5, 75);
         game.projectiles.splice(i, 1);
         cutCount++;
+        if(w.snackPhase){slash.swallowed=true;p.ghostCud=Math.min(w.maxCud||1,(p.ghostCud||0)+1);}
       } else {
         shot.hitFlash = 0.14;
         shot.x += Math.cos(angle) * 14;
@@ -450,7 +461,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (cutCount > 0) {
       SFX.parry();
       game.hitStop = Math.max(game.hitStop, 0.02);
-      floatText(lastCutX, lastCutY - 12, cutCount > 1 ? 'CUT x' + cutCount + '!' : 'CUT!', '#fff0a8');
+      floatText(lastCutX, lastCutY - 12, w.snackPhase ? 'GULPED SHOT!' : cutCount > 1 ? 'CUT x' + cutCount + '!' : 'CUT!', w.snackPhase ? '#9cf5b2' : '#fff0a8');
     } else if (cracked) {
       game.shake = Math.max(game.shake, 2.5);
     }
@@ -462,14 +473,27 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       } else {
         if (!swingHitsBody(e, p, angle, w.arc, w.range) || !hasLineOfSight(f, p.x, p.y, e.x, e.y)) continue;
       }
-      const critical = Math.random() < critChance;
+      const inTip = w.snackPhase && dist(e.x,e.y,tipX,tipY)<=(w.tipRadius||17)+e.size*.45;
+      if(w.swallowWhole && inTip && !e.isFloorBoss && !e.isGravelord && !e.sovereignGuard && e.type!=='lich' && (e.hp<=10 || e.hp<=e.maxHp*.20)){
+        // A whole-body gulp bypasses a regular Knight's raised guard.
+        e.shieldUp=false;
+        damageEnemy(e,e.hp+1,p.fx*60,p.fy*60,true,0,false,true,'ghostraffeGulp','ghostraffe');
+        slash.swallowed=true;slash.tipChomp=true;SFX.gulp();floatText(e.x,e.y-18,'GULP!','#9cf5b2');particles(e.x,e.y,'#54ff9f',10,85);
+        p.ghostGulps=(p.ghostGulps||0)+1;
+        if(p.ghostGulps%4===0&&!p.ultra&&p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);floatText(p.x,p.y-18,'BURP +1 HP','#59ff88');refreshHud();}
+        recordAchievementEvent(game,'ghostGulp');continue;
+      }
+      const critical = inTip || Math.random() < critChance;
+      const tipMult = inTip ? 1.6 : critical ? 1.65 : 1;
+      const knockMult = inTip ? 1.35 : 1;
+      if(inTip){slash.tipChomp=true;e.slowT=Math.max(e.slowT||0,.35);floatText(e.x,e.y-18,'CHOMP!','#9cf5b2');}
       const fireWeakness = w.id === 'flame' && e.type === 'mummy' ? 1.8 : 1;
       if (w.breaksShield && e.shieldUp) {
         e.shieldUp = false;
         e.stateT = 2.3;
         floatText(e.x, e.y - 18, 'GUARD BROKEN', w.color);
       }
-      const dealt = damageEnemy(e, w.dmg * multiplier * (critical ? 1.65 : 1) * fireWeakness, p.fx * w.knock, p.fy * w.knock, critical, w.burn);
+      const dealt = damageEnemy(e, w.dmg * multiplier * tipMult * fireWeakness, p.fx * w.knock * knockMult, p.fy * w.knock * knockMult, critical, w.burn);
       if (dealt && w.id==='mudmud') p.sahurCd=Math.max(0,(p.sahurCd||0)-.6);
       if (dealt && w.lifesteal && p.hp < p.maxHp) {
         p.hp = Math.min(p.maxHp, p.hp + w.lifesteal);
@@ -483,6 +507,17 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         floatText(e.x, e.y - 18, 'MUD SLOW!', '#a8764c');
         particles(e.x, e.y, '#8c5a32', 8, 60);
       }
+    }
+
+    if(w.snackPhase){
+      const pickups=f.pickups;let first=null;
+      if(pickups)for(let i=0;i<pickups.length;i++){
+        const item=pickups[i];
+        if(!item.yoinked&&canGhostYoink(p,item)&&pointToSegment(item.x,item.y,p.x,p.y,tipX,tipY)<=18){
+          item.yoinked=true;particles(item.x,item.y,'#9cf5b2',2,20);if(!first)first=item;
+        }
+      }
+      if(first)floatText(first.x,first.y-12,'YOINK!','#9cf5b2');
     }
 
     if (w.freeze) {
@@ -1825,6 +1860,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           p.activeSlot = 0;
           if (chosen.id === 'flame') p.heat = 0;
           if (chosen.id === 'laser') p.instability = 0;
+          if (chosen.id === 'ghostraffe') p.ghostCud = 0;
           if (chosen.id === 'colt') p.reloadTimer = 0;
           if (p.weapons[0] === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
         } else if (chosen.kind === 'gear') {
@@ -1921,13 +1957,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     hits.sort((a, b) => a.t - b.t);
     for (const {e, t} of hits) {
       const ix = origin.x + dx * t, iy = origin.y + dy * t;
-      if (!hasLineOfSight(f, ix, iy, e.x, e.y)) continue;
+      if (!shot.phasing && !hasLineOfSight(f, ix, iy, e.x, e.y)) continue;
       shot.hit.add(e);
       if (shot.slow) {
         e.slowT = Math.max(e.slowT || 0, shot.slow);
         e.burnT = 0;
       }
-      damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, 'weapon', shot.weaponId);
+      damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, shot.kind==='spectralCud'?'spectralCud':'weapon', shot.weaponId);
+      if(shot.kind==='spectralCud'){particles(ix,iy,'#54ff9f',8,85);floatText(ix,iy-12,'SPLAT!','#9cf5b2');}
       if (--shot.pierce <= 0) return true;
     }
     return false;
@@ -1958,7 +1995,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       const x = shot.x + shot.vx * dt, y = shot.y + shot.vy * dt;
       const origin = shot.launchOrigin || shot;
       const dx = x - origin.x, dy = y - origin.y;
-      const wall = firstShotWall(f, origin.x, origin.y, dx, dy);
+      if(shot.phasing&&(x<0||y<0||x>=f.w*TILE||y>=f.h*TILE)){shots.splice(i,1);continue;}
+      const wall = shot.phasing ? null : firstShotWall(f, origin.x, origin.y, dx, dy);
       if (shot.launchOrigin) shot.launchOrigin = null;
       if(shot.from==='enemy' && hitCarpentryShot(shot,origin,dx,dy,wall?.time ?? Infinity)){shots.splice(i,1);continue;}
       if (shot.from === 'player' && hitEnemiesAlongShot(shot, origin, dx, dy, wall?.time ?? Infinity)) {
@@ -1980,7 +2018,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
       if (shot.from === 'player' && shot.kind !== 'splinter') {
         for (const prop of (f.props || [])) {
-          if (prop.hp > 0 && dist(x, y, prop.x, prop.y) < 12 && hasLineOfSight(f, x, y, prop.x, prop.y)) breakProp(prop);
+          if (prop.hp > 0 && dist(x, y, prop.x, prop.y) < 12 && (shot.phasing || hasLineOfSight(f, x, y, prop.x, prop.y))) breakProp(prop);
         }
       } else if (shot.from==='enemy' && dist(x, y, p.x, p.y) < (shot.kind === 'voidOrb' ? 11 : 9) && hasLineOfSight(f, x, y, p.x, p.y)) {
         if (p.shoes === 'hazmat' && (shot.kind === 'acid' || shot.kind === 'venom')) {

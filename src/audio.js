@@ -185,6 +185,8 @@ export const SFX = {
     this.tone('sine', 82.4, 61.7, 1.4, 0.09, 0.12);
     this.tone('sine', 1568, 784, 0.7, 0.06, 0.15);
   },
+  cudSpit() { this.tone('sine',240,620,0.09,0.10);this.noise(0.07,0.09,1000,3800); },
+  gulp() { this.tone('triangle',520,180,0.09,0.11);this.tone('sawtooth',130,82,0.18,0.09,0.09); },
   tungSummon() {
     this.tone('triangle',460,290,0.055,0.12,0);
     this.tone('triangle',510,310,0.055,0.12,0.07);

@@ -1,23 +1,23 @@
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=28';
-import { createAchievementUI } from './ui.js?v=30';
-import { bindHud } from './hud.js?v=100';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=29';
+import { createAchievementUI } from './ui.js?v=31';
+import { bindHud } from './hud.js?v=101';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=83';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=102';
-import { SFX } from './audio.js?v=28';
-import { createCombat } from './combat.js?v=93';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=103';
+import { SFX } from './audio.js?v=29';
+import { createCombat } from './combat.js?v=94';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
-  rollPotionColors, rollScrollQuest, rollDungeonTheme, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=28';
+  rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
+} from './content.js?v=29';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=94';
-import { buildAllSprites } from './sprites.js?v=27';
+import { createRenderer } from './render.js?v=95';
+import { buildAllSprites } from './sprites.js?v=28';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=86';
+} from './world.js?v=87';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -237,7 +237,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -698,6 +698,7 @@ function usePickup(pickup) {
         pickup.weaponId = previous;
         if (previous === 'flame') p.heat = 0;
         if (previous === 'laser') p.instability = 0;
+        if (previous === 'ghostraffe') p.ghostCud = 0;
         if (previous === 'colt') {
           p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
           p.reloadTimer = 0;
@@ -1202,7 +1203,13 @@ function updatePickups(dt) {
     const item = f.pickups[i];
     item.bob = (item.bob || 0) + dt * 4;
     if (item.arcT !== undefined) item.arcT = Math.min(item.arcDuration, item.arcT + dt);
-    if (item.vx || item.vy) {
+    const yoink = item.yoinked === true && canGhostYoink(p,item);
+    if(item.yoinked && !yoink)item.yoinked=false;
+    if(yoink){
+      const dx=p.x-item.x,dy=p.y-item.y,distance=Math.hypot(dx,dy);
+      if(distance>0){const step=Math.min(480*dt,distance)/distance;item.x+=dx*step;item.y+=dy*step;}
+      item.vx=item.vy=0;
+    } else if (item.vx || item.vy) {
       const decay = Math.pow(0.88, dt * 60);
       moveWithCollision(f, item, item.vx * dt, item.vy * dt, 4);
       item.vx *= decay;
@@ -1239,9 +1246,9 @@ function updatePickups(dt) {
       }
       continue;
     }
-    if (d >= magnet || !hasLineOfSight(f, p.x, p.y, item.x, item.y)) continue;
+    if (yoink ? d >= 16 : d >= magnet || !hasLineOfSight(f, p.x, p.y, item.x, item.y)) continue;
     if (item.kind === 'coin' || item.kind === 'gem' || item.kind === 'diamond') {
-      if (d < 13) {
+      if (d < (yoink ? 16 : 13)) {
         const gained = item.kind === 'diamond' ? item.val : Math.max(1, Math.round(item.val * goldMultiplier(p)));
         game.coins += gained;
         if (item.kind === 'diamond') {
@@ -1265,14 +1272,14 @@ function updatePickups(dt) {
         const pull = Math.min(190 * dt, d) / d;
         moveWithCollision(f, item, (p.x - item.x) * pull, (p.y - item.y) * pull, 4);
       }
-    } else if (item.kind === 'heart' && d < 16 && p.hp < p.maxHp) {
+    } else if (item.kind === 'heart' && d < 16 && !p.ultra && p.hp < p.maxHp) {
       const healing = Math.min(3, p.maxHp - p.hp);
       p.hp += healing;
       SFX.pickup();
       floatText(p.x, p.y - 14, '+' + healing + ' HP', '#59ff88');
       f.pickups.splice(i, 1);
       refreshHud();
-    } else if (item.kind === 'vial' && d < 15) {
+    } else if (item.kind === 'vial' && d < (yoink ? 16 : 15)) {
       f.pickups.splice(i, 1);
       applyMagicBonus(item.bonusId);
     }

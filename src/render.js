@@ -1,9 +1,13 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=3';
-import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=28';
-import { SPRITES } from './sprites.js?v=27';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=4';
+import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=29';
+import { SPRITES } from './sprites.js?v=28';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=86';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=87';
+
+const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
+const GHOST_HEIGHTS = [2,3,4,6];
+const GHOST_COLORS = ['#9cf5b2','#d9d48c','#e3c76b','#e3c76b'];
 
 export function createRenderer(canvas, {highDpi = true, performanceMode = false} = {}) {
   if (typeof document === 'undefined' || typeof window === 'undefined' || !canvas?.getContext) {
@@ -941,8 +945,12 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (p.swingAnim > 0) ctx.rotate(0.9);
     const heldW = activeWeapon(p);
     const vineOut = heldW.id === 'grass' && game.vines?.length > 0;
-    if (!vineOut) {
-      const ws = heldW.id === 'icehammer' ? 18 : 13;
+    let ghostOut=false;
+    if(heldW.id==='ghostraffe' && game.slashes)for(let i=0;i<game.slashes.length;i++){
+      if(game.slashes[i].weaponId==='ghostraffe' && game.slashes[i].life>0){ghostOut=true;break;}
+    }
+    if (!vineOut && !ghostOut) {
+      const ws = heldW.id === 'icehammer' ? 18 : heldW.id === 'ghostraffe' ? 15 : 13;
       drawSprite(heldW.sprite, heldW.id === 'icehammer' ? 4 : 2.5, heldW.id === 'icehammer' ? -5 : -3.5, ws);
     }
     ctx.restore();
@@ -991,34 +999,27 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     for (const slash of game.slashes) {
       const alpha = clamp(slash.life / slash.maxLife, 0, 1);
       if (slash.weaponId === 'ghostraffe') {
-        const progress = 1 - alpha;
-        const ext = Math.min(1, progress * 3.8);
-        const len = slash.range * ext;
-        ctx.save();
-        ctx.translate(slash.x, slash.y);
-        ctx.rotate(slash.angle);
-        // Translucent ghostly glow along neck
-        ctx.globalAlpha = alpha * 0.34;
-        rect('#d8ffc8', 4, -5, len + 8, 10);
-        // Yellow-brown giraffe neck
-        ctx.globalAlpha = alpha * 0.84;
-        rect('#dec771', 4, -3, Math.max(4, len - 6), 6);
-        rect('#f5edb0', 4, -3, Math.max(4, len - 6), 1.5);
-        // Brown giraffe spots along the neck
-        for (let sx = 12; sx < len - 10; sx += 11) {
-          rect('#875628', sx, (sx % 22 === 12) ? -2 : 0.5, 4, 2);
+        const progress=1-alpha;
+        const ext=progress<.72?Math.min(1,progress*3.6):Math.max(.15,(1-progress)/.28);
+        const len=Math.max(24,slash.range*ext),ox=6;
+        ctx.save();ctx.translate(slash.x,slash.y);ctx.rotate(slash.angle);
+        for(let i=0;i<4;i++){
+          const x=ox+Math.floor(len*GHOST_SEGMENTS[i]);
+          const width=Math.max(1,Math.ceil(len*GHOST_SEGMENTS[i+1])-Math.floor(len*GHOST_SEGMENTS[i]));
+          const ch=GHOST_HEIGHTS[i];
+          ctx.globalAlpha=alpha*.22;rect('#54ff9f',x-1,-(ch+4)/2,width+2,ch+4);
+          ctx.globalAlpha=alpha*.94;rect('#141712',x-1,-(ch+2)/2,width+2,ch+2);
+          rect(GHOST_COLORS[i],x,-ch/2,width,ch);rect('#faf2b8',x,-ch/2,width,1);
+          if(ch>=3)for(let sx=x+5;sx+3<x+width;sx+=12)rect('#875628',sx,Math.floor(-ch/2)+1,3,2);
         }
-        // Giraffe head, ossicone horns, glowing eye & chomping snout at tip
-        const hx = Math.max(8, len - 6);
-        rect('#875628', hx - 1, -8, 2, 4);
-        rect('#875628', hx + 3, -8, 2, 4);
-        rect('#dec771', hx - 1, -4.5, 11, 8.5);
-        rect('#f5edb0', hx + 6, -3.5, 6, 4);
-        const jawOpen = Math.sin(progress * Math.PI * 2) > 0 ? 1.5 : 0;
-        rect('#b89748', hx + 5, 1 + jawOpen, 7, 2.5);
-        rect('#54ff9f', hx + 4, -3, 2.5, 2.5);
-        ctx.restore();
-        continue;
+        if(slash.swallowed){
+          const lx=ox+Math.max(8,(len-16)*(1-progress));
+          rect('#141712',lx-4,-4,8,8);rect('#e3c76b',lx-3,-3,6,6);rect('#54ff9f',lx-2,-2,4,4);rect('#ffffff',lx,-1,1,1);
+        }
+        const headName=progress>.36&&progress<.74?'fx_ghostraffe_head_shut':'fx_ghostraffe_head_open';
+        ctx.translate(ox+len-2,-1);if(Math.cos(slash.angle)<0)ctx.scale(1,-1);
+        ctx.drawImage(SPRITES[headName],-9,-6,18,12);
+        ctx.restore();continue;
       }
       ctx.globalAlpha = alpha * 0.9;
       ctx.strokeStyle = slash.color;
@@ -1132,7 +1133,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.save();
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
-      if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
+      if(shot.kind==='spectralCud'){rect('#54ff9f',-10,-1,5,2);ctx.drawImage(SPRITES.proj_cud,-6,-4.5,12,9);
+      } else if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
       } else if (shot.kind === 'arrow' || shot.kind === 'bolt') {
         rect(shot.color, -6, -1.5, 12, 3);
         rect('#fff', 3, -2, 3, 4);

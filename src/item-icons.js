@@ -1,4 +1,4 @@
-import { SPRITES } from './sprites.js?v=27';
+import { SPRITES } from './sprites.js?v=28';
 
 export function spriteIcon(spriteId, label) {
   let el;

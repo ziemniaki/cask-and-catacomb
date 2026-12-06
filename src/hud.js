@@ -1,7 +1,7 @@
-import { attackBlocked, dashRestricted } from './combat.js?v=93';
+import { attackBlocked, dashRestricted } from './combat.js?v=94';
 import {
   WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=28';
+} from './content.js?v=29';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -60,7 +60,7 @@ export function bindHud(game, ui) {
 
     weapon = activeWeapon(player);
     ui.btnAttack.classList.toggle('ranged', weapon.type !== 'melee');
-    ui.weaponMeter.hidden = !(weapon.maxAmmo || weapon.heatPerSwing || weapon.instabilityPerShot || weapon.summonsTung);
+    ui.weaponMeter.hidden = !(weapon.maxAmmo || weapon.heatPerSwing || weapon.instabilityPerShot || weapon.summonsTung || weapon.snackPhase);
     ui.weaponMeter.style.color = weapon.color;
     updateGearSlot(ui.weaponSlot, 'Weapon', weapon, weapon.level);
     ui.btnAttack.classList.toggle('max-overdrive', weapon.level >= MAX_ITEM_LEVEL);
@@ -117,7 +117,11 @@ export function bindHud(game, ui) {
   function updateWeaponMeter(player, ammoFill) {
     const meter = ui.weaponMeter;
     let fraction, label;
-    if (weapon.summonsTung) {
+    if (weapon.snackPhase) {
+      const maxCud=weapon.maxCud||1,charges=Math.min(maxCud,player.ghostCud||0);
+      fraction=charges/maxCud;label=charges>0?'Spectral Cud '+charges+'/'+maxCud:'Eat shots to charge Cud';
+      meter.style.color=charges>0?'#54ff9f':'#8a998a';
+    } else if (weapon.summonsTung) {
       const ready=(player.sahurCd||0)<=0;
       fraction=ready?1:cooldownProgress(player.sahurCd,player.sahurCdDuration||sahurStats(player).cd);
       label=ready?'Tung ready':'Tung recharging';meter.style.color=ready?'#ffe38a':'#c47239';
