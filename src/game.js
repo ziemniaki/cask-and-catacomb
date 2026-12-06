@@ -1,23 +1,23 @@
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=27';
-import { createAchievementUI } from './ui.js?v=29';
-import { bindHud } from './hud.js?v=99';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=28';
+import { createAchievementUI } from './ui.js?v=30';
+import { bindHud } from './hud.js?v=100';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=83';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=101';
-import { SFX } from './audio.js?v=27';
-import { createCombat } from './combat.js?v=92';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=102';
+import { SFX } from './audio.js?v=28';
+import { createCombat } from './combat.js?v=93';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollPotionColors, rollScrollQuest, rollDungeonTheme, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=27';
+} from './content.js?v=28';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=93';
-import { buildAllSprites } from './sprites.js?v=26';
+import { createRenderer } from './render.js?v=94';
+import { buildAllSprites } from './sprites.js?v=27';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=85';
+} from './world.js?v=86';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -51,7 +51,7 @@ const game = {
   gravelordDefeated: false, gravelordAwakened: false, snailConsumed: false, pendingShrine: null,
   crownVaultUnlocked: false, sovereignConquered: false, crownGateToastAt: 0,
   crownTributeLevel: 0,
-  floatingTexts: [], particles: [], slashes: [], beams: [], projectiles: [],
+  tungs: [], floatingTexts: [], particles: [], slashes: [], beams: [], projectiles: [],
   puddles: [], hexes: [], iceBursts: [], vines: [], explosions: [], mines: [], spawners: [], horrorEyes: []
 };
 
@@ -237,7 +237,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -340,6 +340,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null);
   const f = game.curFloor = game.floors[depth];
   updateDungeonClock();
+  (game.tungs ||= []).length = 0;
   for (const group of ['projectiles', 'puddles', 'hexes', 'iceBursts', 'vines', 'explosions', 'slashes', 'beams', 'spawners', 'particles', 'floatingTexts', 'horrorEyes']) {
     game[group].length = 0;
   }
@@ -490,6 +491,7 @@ function startNewRun() {
   if (game.mode === 'play') return;
   SFX.init();
   input.reset();
+  (game.tungs ||= []).length = 0;
   achievementUI.reset();
   Object.assign(game, {
     achievements: createAchievementState(),
@@ -946,6 +948,7 @@ function updatePlayer(dt) {
   p.rollerBounceCdY = Math.max(0, (p.rollerBounceCdY || 0) - dt);
   p.rollerBoostT = Math.max(0, (p.rollerBoostT || 0) - dt);
   if (p.shoes !== 'rollers') { p.rollerGrace = 0; p.rollerBoostT = 0; }
+  p.sahurCd = Math.max(0,(p.sahurCd||0)-dt);
   p.atkCd = Math.max(0, p.atkCd - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
   p.invuln = Math.max(0, p.invuln - dt);
@@ -1322,6 +1325,7 @@ function update(dt) {
   combat.updateMines(dt);
   if (game.mode !== 'play') return;
   combat.updateVines(dt);
+  combat.updateTungs(dt);
   combat.updateBlightTiles(dt);
   combat.updateEmberVents(dt);
   if (game.mode !== 'play') return;

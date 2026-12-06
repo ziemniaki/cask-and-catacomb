@@ -851,4 +851,32 @@ export function defineSprites(sprite) {
     'ogppcvvvvvvcppgo', 'ogvppvvppvvppvgo', 'ogvvppvkkvppvvgo', 'olkvvvvkkvvvvklo',
     '.okvvvkookvvvko.', '.ogkkkgoogkkkgo.', '..oogggoogggoo..', '....oooooooo....'
   ]);
+  const TUNG_PAL = {o:'#1c0e08',l:'#c47239',m:'#9c4e20',d:'#6e3211',b:'#120a07',w:'#f4eee6',r:'#6e1019',c:'#8f1b26',y:'#ffe6a8'};
+  sprite('tung0', TUNG_PAL, [
+    '....oooooooo....', '...ollllllllo...', '..omlmmmmmmlmo..', '..ommmmmmmmmmo..',
+    '..obbmllllmbbo..', '..owwmdllmdwwo..', '..owbmdllmdbwo..', '..owwmdllmdwwo..',
+    '..omddllllddmo..', '..ommrccccrmmo..', '.oommdrrrrdmmoo.', 'om.ommmmmmmmo.mo',
+    'oo.omdmmmmmdo.oo', '...oodmmmmdoo...', '....omd..dmo....', '....omd..dmo....',
+    '...oomo..omoo...', '...ooo....ooo...'
+  ]);
+  sprite('tung1', TUNG_PAL, [
+    '................', '....oooooooo....', '...ollllllllo...', '..omlmmmmmmlmo..',
+    '..ommmmmmmmmmo..', '..obbmllllmbbo..', '..owwmdllmdwwo..', '..owbmdllmdbwo..',
+    '..owwmdllmdwwo..', '..omddllllddmo..', '..ommrccccrmmo..', '.oommdrrrrdmmoo.',
+    'om.ommmmmmmmo.mo', 'oo.omdmmmmmdo.oo', '...oodmmmmdoo...', '...omdo..odmo...',
+    '..oomoo..oomoo..', '..oooo....oooo..'
+  ]);
+  sprite('tung_bonk', TUNG_PAL, [
+    '....oooooooo....', '...ollllllllo...', '..omlmmmmmmlmo..', '..ommmmmmmmmmo..',
+    '..obbmllllmbbo..', '..owwmdllmdwwo..', '..owbmdllmdbwo..', '..owwmdllmdwwo..',
+    '..omddllllddmoo.', '..ommrccccrmmlyo', '.oommdrrrrdmolyo', 'om.ommmmmmmmolmo',
+    'oo.omdmmmmmdoomo', '...oodmmmmdoo.oo', '....omd..dmo....', '....omd..dmo....',
+    '...oomo..omoo...', '...ooo....ooo...'
+  ]);
+  sprite('prop_sahur_crate', {o:'#170f0a',l:'#c4925a',b:'#966132',d:'#633c1b',n:'#383036'}, [
+    '................', '..oooooooooooo..', '.ollllllllllllo.', '.olnbbbbbbbbnlo.',
+    '.olblldddddbblo.', '.olbbllbbbbdblo.', '.olbdddlddbdblo.', '.olbbbbbllbdblo.',
+    '.olbddddblllblo.', '.olnbbbbbbbbnlo.', '.oddddddddddddo.', '..oooooooooooo..'
+  ]);
+
 }

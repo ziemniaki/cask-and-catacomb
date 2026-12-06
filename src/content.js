@@ -70,14 +70,9 @@ export const WEAPONS = {
     "color": "#a8764c",
     "sprite": "wpn_mudmud",
     "sound": "hammer",
-    "desc": "Heavy earthen club. Surviving foes are slowed (does not stack).",
-    "upgrades": [
-      "Tempered: +1 damage and +2s mud slow.",
-      "Mystic: Slow deepens to 45% speed.",
-      "Super: +1.5 damage and heavier knockback.",
-      "Exalted: Slow deepens to 35% for 14s and +8% move speed.",
-      "Legendary: 18% faster swings & CONTINUOUS FIRE!"
-    ]
+    "summonsTung": true,
+    "desc": "Heavy earthen club that slows foes and summons a frantic Tung Tung Sahur to draw aggro and build splintering crates.",
+    "upgrades": ["Tempered: +1 damage, +2s mud slow, tougher Tung & faster 9.0s summon reset.", "Mystic: Deepens mud slow to 45%, 7.2s reset & up to 2 Tungs at once!", "Super: +1.5 damage, heavier knockback, 5.6s reset & faster crate carpentry.", "Exalted: 35% mud slow for 14s, +8% move speed, 4.2s reset & up to 3 Tungs!", "Legendary: 18% faster swings, 2.8s reset, 4-Tung swarm that swings bats & CONTINUOUS FIRE!"]
   },
   "vampire": {
     "id": "vampire",
@@ -1020,3 +1015,6 @@ export function isRollerProtected(player) {
   const vx = player.vx || 0, vy = player.vy || 0;
   return vx * vx + vy * vy >= r.shieldSpeed * r.shieldSpeed;
 }
+
+const SAHUR_STATS = Object.freeze([{"cd": 11, "maxTungs": 1, "hp": 10, "spd": 85, "life": 12, "crateCd": 2.3, "swingsBat": false}, {"cd": 9, "maxTungs": 1, "hp": 14, "spd": 98, "life": 13, "crateCd": 2.1, "swingsBat": false}, {"cd": 7.2, "maxTungs": 2, "hp": 19, "spd": 112, "life": 14, "crateCd": 2, "swingsBat": false}, {"cd": 5.6, "maxTungs": 2, "hp": 26, "spd": 126, "life": 15, "crateCd": 1.7, "swingsBat": false}, {"cd": 4.2, "maxTungs": 3, "hp": 34, "spd": 142, "life": 16, "crateCd": 1.6, "swingsBat": false}, {"cd": 2.8, "maxTungs": 4, "hp": 45, "spd": 162, "life": 18, "crateCd": 1.5, "swingsBat": true}].map(Object.freeze));
+export function sahurStats(player) { return SAHUR_STATS[itemLevel(player, 'mudmud') - 1]; }

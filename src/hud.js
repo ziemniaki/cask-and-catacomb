@@ -1,7 +1,7 @@
-import { attackBlocked, dashRestricted } from './combat.js?v=92';
+import { attackBlocked, dashRestricted } from './combat.js?v=93';
 import {
-  WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, itemLevel, tierName
-} from './content.js?v=27';
+  WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
+} from './content.js?v=28';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -60,7 +60,7 @@ export function bindHud(game, ui) {
 
     weapon = activeWeapon(player);
     ui.btnAttack.classList.toggle('ranged', weapon.type !== 'melee');
-    ui.weaponMeter.hidden = !(weapon.maxAmmo || weapon.heatPerSwing || weapon.instabilityPerShot);
+    ui.weaponMeter.hidden = !(weapon.maxAmmo || weapon.heatPerSwing || weapon.instabilityPerShot || weapon.summonsTung);
     ui.weaponMeter.style.color = weapon.color;
     updateGearSlot(ui.weaponSlot, 'Weapon', weapon, weapon.level);
     ui.btnAttack.classList.toggle('max-overdrive', weapon.level >= MAX_ITEM_LEVEL);
@@ -117,7 +117,11 @@ export function bindHud(game, ui) {
   function updateWeaponMeter(player, ammoFill) {
     const meter = ui.weaponMeter;
     let fraction, label;
-    if (weapon.maxAmmo) {
+    if (weapon.summonsTung) {
+      const ready=(player.sahurCd||0)<=0;
+      fraction=ready?1:cooldownProgress(player.sahurCd,player.sahurCdDuration||sahurStats(player).cd);
+      label=ready?'Tung ready':'Tung recharging';meter.style.color=ready?'#ffe38a':'#c47239';
+    } else if (weapon.maxAmmo) {
       const reloading = player.reloadTimer > 0;
       fraction = ammoFill;
       label = reloading ? 'Reloading' : player.coltAmmo + ' of ' + weapon.maxAmmo + ' rounds';

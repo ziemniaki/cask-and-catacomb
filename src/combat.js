@@ -1,12 +1,12 @@
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=2';
-import { recordAchievementEvent } from './achievements.js?v=27';
-import { SFX } from './audio.js?v=27';
-import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=27';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=3';
+import { recordAchievementEvent } from './achievements.js?v=28';
+import { SFX } from './audio.js?v=28';
+import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=28';
 import { TILE, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
-  stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
+  T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=85';
+} from './world.js?v=86';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -120,9 +120,21 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function breakProp(prop) {
+  function breakProp(prop, source = null, angle = null) {
+    if (prop.hp <= 0) return;
     if(prop.sovereignChest&&game.curFloor.enemies.some(e=>e.sovereignGuard&&e.hp>0)) {
       if((prop.sealToastAt||0)<=game.time){prop.sealToastAt=game.time+1.6;floatText(prop.x,prop.y-18,'COURT SEALED','#ffe38a');}
+      return;
+    }
+    if (prop.summoned) {
+      const {x,y}=prop;prop.hp=0;SFX.smash();particles(x,y,'#c4925a',9,95);
+      if(source==='mudmud'){
+        const p=game.player,base=angle ?? Math.atan2(p.fy,p.fx);
+        const shots=game.projectiles ||= [];
+        for(let i=-1;i<=1;i++){const a=base+i*.22;shots.push({from:'player',weaponId:'mudmud',kind:'splinter',x,y,launchOrigin:{x,y},
+          vx:Math.cos(a)*340,vy:Math.sin(a)*340,hit:new Set(),dmg:2.5*(p.buff?.id==='berserk'?2:1),critical:false,pierce:1,bounces:0,color:'#d9a870',life:.34});}
+        floatText(x,y-14,'SPLINTERS!','#f0d4a8');
+      }
       return;
     }
     prop.hp = 0;
@@ -458,6 +470,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         floatText(e.x, e.y - 18, 'GUARD BROKEN', w.color);
       }
       const dealt = damageEnemy(e, w.dmg * multiplier * (critical ? 1.65 : 1) * fireWeakness, p.fx * w.knock, p.fy * w.knock, critical, w.burn);
+      if (dealt && w.id==='mudmud') p.sahurCd=Math.max(0,(p.sahurCd||0)-.6);
       if (dealt && w.lifesteal && p.hp < p.maxHp) {
         p.hp = Math.min(p.maxHp, p.hp + w.lifesteal);
         floatText(p.x, p.y - 16, '+' + w.lifesteal + ' HP', '#ff4778');
@@ -496,10 +509,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     for (const prop of (f.props || [])) {
       if (prop.hp <= 0) continue;
       if (w.phasing) {
-        if (pointToSegment(prop.x, prop.y, p.x, p.y, tipX, tipY) <= 16) breakProp(prop);
+        if (pointToSegment(prop.x, prop.y, p.x, p.y, tipX, tipY) <= 16) breakProp(prop, w.id, angle);
       } else if (dist(p.x + p.fx * 18, p.y + p.fy * 18, prop.x, prop.y) < 24 &&
-          hasLineOfSight(f, p.x, p.y, prop.x, prop.y)) breakProp(prop);
+          hasLineOfSight(f, p.x, p.y, prop.x, prop.y)) breakProp(prop, w.id, angle);
     }
+    if (w.id==='mudmud' && (p.sahurCd||0)<=0) {spawnTung();p.sahurCd=f.depth===0?2.5:sahurStats(p).cd;p.sahurCdDuration=p.sahurCd;}
     if (w.id !== 'flame' || p.heat < 100) return;
 
     p.heat = 0;
@@ -1001,6 +1015,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     particles(mine.x, mine.y, '#ff6b2b', 18, 150);
     particles(mine.x, mine.y, '#ffe169', 10, 110);
     SFX.hexBlast();
+    blastCarpentry(mine.x,mine.y,mine.blastR,4);
     if (p.buff?.id !== 'phase' && dist(p.x, p.y, mine.x, mine.y) < mine.blastR &&
         hasLineOfSight(f, mine.x, mine.y, p.x, p.y)) {
       damagePlayer(3, mine, false, 'mine');
@@ -1052,6 +1067,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           }
         }
       }
+      if(!triggered && game.tungs)for(let j=0;j<game.tungs.length;j++){const t=game.tungs[j];if(t.hp>0&&t.life>0&&dist(t.x,t.y,mine.x,mine.y)<mine.r+3){triggered=true;break;}}
       if (triggered) {
         detonateMine(i);
         if (game.mode !== 'play') return;
@@ -1215,7 +1231,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function updateGravelordLaser(e, dt, distance) {
-    const f = game.curFloor, p = game.player;
+    const f = game.curFloor, p = findAggroTarget(e);
     const cooldown = e.hp < e.maxHp * 0.5 ? 3.6 : 4.8;
     if (!e.laser) {
       e.laserCd = (e.laserCd ?? 3.2) - dt;
@@ -1246,11 +1262,18 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       return;
     }
     laser.hitCd -= dt;
-    if (p.buff?.id !== 'phase' && laser.hitCd <= 0 &&
-        pointToSegmentSq(p.x, p.y, e.x, originY, laser.endX, laser.endY) <= (9 + 6.2) ** 2 &&
-        hasLineOfSight(f, e.x, originY, p.x, p.y)) {
-      laser.hitCd = 0.35;
-      if (damagePlayer(2, 'gravelordBeam')) floatText(p.x, p.y - 22, 'VENOM BEAM!', '#b8ffd0');
+    if(laser.hitCd<=0){
+      const tungs=game.tungs,count=1+(tungs?.length||0);
+      let hit=false;
+      for(let i=0;i<count;i++){
+        const victim=i===0?game.player:tungs[i-1];
+        if(victim.hp<=0||(i>0&&victim.life<=0)||victim.buff?.id==='phase')continue;
+        if(pointToSegmentSq(victim.x,victim.y,e.x,originY,laser.endX,laser.endY) <= (9+6.2)**2 &&
+           hasLineOfSight(f,e.x,originY,victim.x,victim.y)){
+          hit=true;if(damageTarget(victim,i>0,2,'gravelordBeam'))floatText(victim.x,victim.y-22,'VENOM BEAM!','#b8ffd0');
+        }
+      }
+      if(hit)laser.hitCd=.35;
     }
     if (!laser.blightStamped && laser.t <= 0.25) {
       laser.blightStamped = true;
@@ -1262,15 +1285,126 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
+  function damageTung(t, amount) {
+    if (t.hp<=0) return;
+    t.hp=Math.max(0,t.hp-amount);t.hurtFlash=0.14;SFX.hit();
+    particles(t.x,t.y,'#c47239',4,60);floatText(t.x,t.y-14,'-'+Math.ceil(amount),'#f0d4a8');
+  }
+
+  // Return the entity itself to avoid creating an aggro result object per enemy.
+  // No navigation is requested for a visible Tung, including fleeing species.
+  function findAggroTarget(e) {
+    const tungs=game.tungs;
+    let best=game.player, bestSq=190*190;
+    if (!tungs || e.grabbing) return best;
+    for (let i=0;i<tungs.length;i++) {
+      const t=tungs[i], sq=(t.x-e.x)**2+(t.y-e.y)**2;
+      if(t.hp>0 && t.life>0 && sq<=bestSq && hasLineOfSight(game.curFloor,e.x,e.y,t.x,t.y)) {best=t;bestSq=sq;}
+    }
+    return best;
+  }
+
+  function damageTarget(target, isTung, amount, source) {
+    if(isTung){if(target.hp<=0||target.hurtFlash>0)return false;damageTung(target,amount);return true;}
+    return damagePlayer(amount,source);
+  }
+
+  function spawnTung() {
+    const f=game.curFloor,p=game.player,st=sahurStats(p),tungs=game.tungs ||= [];
+    const inTavern=f.depth===0,cap=inTavern?1:st.maxTungs;
+    for(let i=tungs.length-1;i>=0;i--)if(tungs[i].hp<=0||tungs[i].life<=0)tungs.splice(i,1);
+    while(tungs.length>=cap){const old=tungs.shift();particles(old.x,old.y,'#c47239',7,70);}
+    let x=p.x+p.fx*20,y=p.y+p.fy*20;
+    if(collidesWorld(f,x,y,6)||collidesProps(f,x,y,6)||!hasLineOfSight(f,p.x,p.y,x,y)){x=p.x;y=p.y;}
+    tungs.push({x,y,vx:0,vy:0,hp:st.hp,maxHp:st.hp,spd:st.spd,life:inTavern?2.5:st.life,maxLife:inTavern?2.5:st.life,
+      crateCd:inTavern?Infinity:rand(.9,st.crateCd),crateBaseCd:st.crateCd,canPlaceCrates:!inTavern,swingsBat:!inTavern&&st.swingsBat,
+      batCd:.5,bonkAnim:0,hurtFlash:0,roamAngle:rand(0,Math.PI*2),roamT:rand(.35,.9),walkAnim:0,facing:p.fx<0?-1:1});
+    SFX.tungSummon();particles(x,y,'#c47239',9,70);floatText(x,y-18,'TUNG!','#f0d4a8');
+    if(tungs.length>=3)recordAchievementEvent(game,'tungSwarm');
+  }
+
+  function plantSahurCrate(t) {
+    const f=game.curFloor,p=game.player,props=f.props ||= [];
+    const x=t.x-Math.cos(t.roamAngle)*16,y=t.y-Math.sin(t.roamAngle)*16;
+    if(!isWalkableTile(f,Math.floor(x/TILE),Math.floor(y/TILE))||collidesWorld(f,x,y,7)||
+       (x-p.x)**2+(y-p.y)**2<18*18)return;
+    for(let i=0;i<props.length;i++)if(props[i].hp>0&&(props[i].x-x)**2+(props[i].y-y)**2<16*16)return;
+    const shrine=f.gravelordShrine,stairs=f.crownStairs;
+    if((shrine&&(shrine.x-x)**2+(shrine.y-y)**2<24*24)||(stairs&&(stairs.x-x)**2+(stairs.y-y)**2<24*24))return;
+    let count=0,old=null,reuse=null;
+    for(let i=0;i<props.length;i++){
+      const pr=props[i];if(!pr.summoned)continue;
+      if(pr.hp>0){count++;if(!old || (pr.sahurOrder||0)<(old.sahurOrder||0))old=pr;}else if(!reuse)reuse=pr;
+    }
+    if(count>=10){old.hp=0;particles(old.x,old.y,'#b88252',3,35);reuse=old;}
+    // Recycle dead entries too: a long brawl cannot grow floor.props indefinitely.
+    const order=f.sahurCrateSerial=(f.sahurCrateSerial||0)+1;
+    if(reuse){reuse.sahurOrder=order;reuse.x=x;reuse.y=y;reuse.hp=1;reuse.life=10;reuse.type='sahurCrate';}
+    else props.push({type:'sahurCrate',x,y,hp:1,summoned:true,life:10,sahurOrder:order});
+    particles(x,y,'#b88252',3,30);
+  }
+
+  function updateTungs(dt) {
+    if(game.paused||game.mode!=='play')return;
+    const f=game.curFloor,tungs=game.tungs,props=f?.props;
+    if(!f)return;
+    if(props)for(let i=0;i<props.length;i++){
+      const pr=props[i];if(pr.summoned&&pr.hp>0&&(pr.life-=dt)<=0){pr.hp=0;particles(pr.x,pr.y,'#b88252',3,35);}
+    }
+    if(!tungs)return;
+    for(let i=tungs.length-1;i>=0;i--){
+      const t=tungs[i];t.life-=dt;t.hurtFlash=Math.max(0,t.hurtFlash-dt);t.bonkAnim=Math.max(0,t.bonkAnim-dt);t.batCd-=dt;t.roamT-=dt;
+      if(t.hp<=0||t.life<=0){particles(t.x,t.y,'#c47239',10,65);tungs.splice(i,1);continue;}
+      if(t.roamT<=0){t.roamAngle=rand(0,Math.PI*2);t.roamT=rand(.45,1.15);}
+      const dx=Math.cos(t.roamAngle)*t.spd*dt,dy=Math.sin(t.roamAngle)*t.spd*dt;
+      if(moveWithCollision(f,t,dx,dy,6.2,true))t.roamAngle+=Math.PI*.75+rand(-.4,.4);
+      t.walkAnim+=dt*t.spd/12;if(Math.abs(dx)>.01)t.facing=dx<0?-1:1;
+      if(t.canPlaceCrates&&(t.crateCd-=dt)<=0){t.crateCd=rand(t.crateBaseCd*.85,t.crateBaseCd*1.15);plantSahurCrate(t);}
+      if(t.swingsBat&&t.batCd<=0){
+        let best=null,bestSq=34*34;
+        for(let j=0;j<f.enemies.length;j++){const e=f.enemies[j],sq=(e.x-t.x)**2+(e.y-t.y)**2;
+          if(e.hp>0&&sq<=bestSq&&hasLineOfSight(f,t.x,t.y,e.x,e.y)){best=e;bestSq=sq;}}
+        if(best){const a=Math.atan2(best.y-t.y,best.x-t.x);t.batCd=.95;t.bonkAnim=.22;t.facing=best.x>=t.x?1:-1;SFX.tungBonk();
+          game.slashes?.push({x:t.x,y:t.y,angle:a,arc:1.6,range:28,color:'#d9a870',life:.12,maxLife:.12});
+          damageEnemy(best,4,Math.cos(a)*155,Math.sin(a)*155,false,0,false,false,'tung','mudmud');floatText(t.x,t.y-18,'TUNG!','#ffe6a8');}
+      }
+    }
+  }
+
+  function blastCarpentry(x,y,r,damage) {
+    const f=game.curFloor,tungs=game.tungs,props=f.props;
+    if(tungs)for(let i=0;i<tungs.length;i++){const t=tungs[i];if(t.hp>0&&(t.x-x)**2+(t.y-y)**2<r*r&&hasLineOfSight(f,x,y,t.x,t.y))damageTung(t,damage);}
+    if(props)for(let i=0;i<props.length;i++){const pr=props[i];if(pr.summoned&&pr.hp>0&&(pr.x-x)**2+(pr.y-y)**2<r*r&&hasLineOfSight(f,x,y,pr.x,pr.y))breakProp(pr,'enemy');}
+  }
+
+  function hitCarpentryShot(shot,origin,dx,dy,wallTime) {
+    const f=game.curFloor,tungs=game.tungs,props=f.props;
+    const len=dx*dx+dy*dy;let best=null,isCrate=false,bestTime=Math.min(1,wallTime);
+    if(tungs)for(let i=0;i<tungs.length;i++){
+      const t=tungs[i];if(t.hp<=0||t.life<=0)continue;
+      const time=len?clamp(((t.x-origin.x)*dx+(t.y-origin.y)*dy)/len,0,1):0;
+      if(time<=bestTime&&pointToSegment(t.x,t.y,origin.x,origin.y,origin.x+dx,origin.y+dy)<10&&hasLineOfSight(f,origin.x,origin.y,t.x,t.y)) {best=t;isCrate=false;bestTime=time;}
+    }
+    if(props)for(let i=0;i<props.length;i++){
+      const pr=props[i];if(!pr.summoned||pr.hp<=0)continue;
+      const time=len?clamp(((pr.x-origin.x)*dx+(pr.y-origin.y)*dy)/len,0,1):0;
+      if(time<=bestTime&&pointToSegment(pr.x,pr.y,origin.x,origin.y,origin.x+dx,origin.y+dy)<10&&hasLineOfSight(f,origin.x,origin.y,pr.x,pr.y)){best=pr;isCrate=true;bestTime=time;}
+    }
+    if(!best)return false;
+    if(isCrate)breakProp(best,'enemy');else damageTung(best,shot.dmg);
+    particles(best.x,best.y,shot.color,4,55);return true;
+  }
+
   function chaseEnemy(e, dt) {
     const f = game.curFloor;
-    const p = game.player;
+    const p = findAggroTarget(e);
+    const isTung = p !== game.player;
     const d = dist(e.x, e.y, p.x, p.y);
     if (d > TILE * 13 && e.state === 'idle') return;
     const angle = angleTo(e, p);
     const radius = enemyRadius(e);
     const rollerImmune = isRollerProtected(p);
-    const route = !hasLineOfSight(f, e.x, e.y, p.x, p.y, radius);
+    const route = !isTung && !hasLineOfSight(f, e.x, e.y, p.x, p.y, radius);
     // Enemy diameters are smaller than one tile. A clear movement path also clears its center.
     const visible = !route || hasLineOfSight(f, e.x, e.y, p.x, p.y);
     if (Math.abs(p.x - e.x) > 3) e.facing = p.x >= e.x ? 1 : -1;
@@ -1307,14 +1441,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           const clawReach = 20;
           game.slashes?.push({ x: e.x, y: e.y, angle, arc: 1.4, range: clawReach, color: '#8fd175', life: 0.12, maxLife: 0.12 });
           if (p.buff?.id !== 'phase' && dist(e.x, e.y, p.x, p.y) <= clawReach + 2.5 + 4 && hasLineOfSight(f, e.x, e.y, p.x, p.y)) {
-            damagePlayer(e.dmg, e);
+            damageTarget(p, isTung, e.dmg, e);
           }
         }
         break;
       case 'thief':
         if (e.state === 'flee') {
           if (d < TILE * 12) {
-            heading = pickFleeHeading(f, e, p);
+            heading = isTung ? angle + Math.PI : pickFleeHeading(f, e, p);
             speed *= 1.18;
             followRoute = false;
           } else speed = 0;
@@ -1324,7 +1458,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       case 'dynamiter':
         e.mineCd -= dt;
         if (d < 135) {
-          heading = pickFleeHeading(f, e, p);
+          heading = isTung ? angle + Math.PI : pickFleeHeading(f, e, p);
           speed *= 1.18;
           followRoute = false;
           if (e.mineCd <= 0) {
@@ -1493,13 +1627,13 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
             }
             if (e.atkCd <= 0) {
               e.atkCd = 1.25;
-              damagePlayer(e.dmg, {kind: 'grapple', ownerName: e.name});
+              damageTarget(p, isTung, e.dmg, {kind: 'grapple', ownerName: e.name});
               if (game.mode !== 'play') return;
             }
           }
           break;
         }
-        if (!p.grabbedBy && !rollerImmune && p.buff?.id !== 'phase' && p.dashTime <= 0 &&
+        if (!isTung && !p.grabbedBy && !rollerImmune && p.buff?.id !== 'phase' && p.dashTime <= 0 &&
             visible && touchesPlayer(e, p)) {
           e.grabbing = true;
           e.shieldUp = false;
@@ -1562,7 +1696,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
             game.shake = Math.max(game.shake, 7);
             SFX.smash();
             particles(e.x, e.y, '#d4b483', 16, 120);
-            if (visible && d < 42) damagePlayer(e.dmg, {kind: 'smash', ownerName: e.name});
+            if (visible && d < 42) damageTarget(p, isTung, e.dmg, {kind: 'smash', ownerName: e.name});
           }
         } else if (visible && d < 34 && e.atkCd <= 0) {
           e.state = 'smashWindup';
@@ -1604,7 +1738,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const iceImmune = e.type === 'lich' || e.type === 'skeleton' || e.type === 'dreadSkeleton';
     const onIce = !iceImmune && isPointOnIce(f, e.x, e.y);
     if (speed > 0) {
-      if (followRoute) {
+      if (followRoute && !isTung) {
         const nav = getNavigation(f, p);
         const next = nav.prev[tileIndex(f, e)];
         if (next >= 0) {
@@ -1620,6 +1754,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       else if (e.slowT > 0) speed *= 0.45;
     }
 
+    if (!onIce && speed<=0) e.cratePushT=0;
     if (onIce || speed > 0) {
       let hit = false;
       if (onIce) {
@@ -1638,6 +1773,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         e.vy = Math.sin(heading) * speed;
         hit = moveWithCollision(f, e, e.vx * dt, e.vy * dt, radius, !FLYING_ENEMIES.has(e.type));
       }
+      if (hit && !FLYING_ENEMIES.has(e.type)) {
+        let crate=null;
+        const props=f.props;
+        if(props)for(let i=0;i<props.length;i++){const pr=props[i];if(pr.summoned&&pr.hp>0&&dist(pr.x,pr.y,e.x,e.y)<radius+10){crate=pr;break;}}
+        if(crate){e.cratePushT=(e.cratePushT||0)+dt;
+          if((e.type==='minotaur'&&e.state==='lunge')||e.cratePushT>=.45){breakProp(crate,'enemy');e.cratePushT=0;}}
+        else e.cratePushT=0;
+      } else e.cratePushT=0;
       if (hit && e.type === 'minotaur' && e.state === 'lunge') {
         e.state = 'stunned';
         e.stateT = 1.5;
@@ -1649,12 +1792,19 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
     }
 
+    if(isTung){
+      if(e.state!=='stunned'&&e.state!=='materializing'&&p.hp>0&&p.hurtFlash<=0&&e.atkCd<=0&&
+         dist(e.x,e.y,p.x,p.y)<e.size*.45+7&&hasLineOfSight(f,e.x,e.y,p.x,p.y)){
+        damageTung(p,e.dmg);e.atkCd=Math.max(e.atkCd,.75);
+      }
+      return;
+    }
     if (e.grabbing || e.state === 'stunned' || e.state === 'materializing') return;
     if (e.ai === 'thief' && e.state === 'flee') return;
     if (rollerImmune) return;
     if (p.buff?.id === 'phase' || !touchesPlayer(e, p) ||
         !hasLineOfSight(f, e.x, e.y, p.x, p.y)) return;
-    if (!damagePlayer(e.dmg, e) || game.mode !== 'play') return;
+    if (!damageTarget(p, isTung, e.dmg, e) || game.mode !== 'play') return;
 
     if (e.ai === 'thief' && e.state !== 'flee') {
       const stealable = [];
@@ -1800,7 +1950,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (shot.kind === 'homing' || shot.kind === 'voidOrb') {
         const turnRate = shot.kind === 'voidOrb' ? 1.55 : 2.2;
         const heading = Math.atan2(shot.vy, shot.vx);
-        const next = heading + clamp(angleDiff(angleTo(shot, p), heading), -turnRate * dt, turnRate * dt);
+        const next = heading + clamp(angleDiff(angleTo(shot, findAggroTarget(shot)), heading), -turnRate * dt, turnRate * dt);
         const speed = Math.hypot(shot.vx, shot.vy);
         shot.vx = Math.cos(next) * speed;
         shot.vy = Math.sin(next) * speed;
@@ -1810,6 +1960,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       const dx = x - origin.x, dy = y - origin.y;
       const wall = firstShotWall(f, origin.x, origin.y, dx, dy);
       if (shot.launchOrigin) shot.launchOrigin = null;
+      if(shot.from==='enemy' && hitCarpentryShot(shot,origin,dx,dy,wall?.time ?? Infinity)){shots.splice(i,1);continue;}
       if (shot.from === 'player' && hitEnemiesAlongShot(shot, origin, dx, dy, wall?.time ?? Infinity)) {
         shots.splice(i, 1);
         continue;
@@ -1827,11 +1978,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       shot.x = x;
       shot.y = y;
 
-      if (shot.from === 'player') {
+      if (shot.from === 'player' && shot.kind !== 'splinter') {
         for (const prop of (f.props || [])) {
           if (prop.hp > 0 && dist(x, y, prop.x, prop.y) < 12 && hasLineOfSight(f, x, y, prop.x, prop.y)) breakProp(prop);
         }
-      } else if (dist(x, y, p.x, p.y) < (shot.kind === 'voidOrb' ? 11 : 9) && hasLineOfSight(f, x, y, p.x, p.y)) {
+      } else if (shot.from==='enemy' && dist(x, y, p.x, p.y) < (shot.kind === 'voidOrb' ? 11 : 9) && hasLineOfSight(f, x, y, p.x, p.y)) {
         if (p.shoes === 'hazmat' && (shot.kind === 'acid' || shot.kind === 'venom')) {
           floatText(p.x, p.y - 16, 'HAZMAT BLOCK!', '#f5cc2e');
         } else {
@@ -1908,11 +2059,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       particles(hex.x, hex.y, '#ff6b2b', 22, 165);
       particles(hex.x, hex.y, '#ffe169', 12, 120);
       SFX.hexBlast();
+      blastCarpentry(hex.x,hex.y,hex.r,hex.dmg);
       if (p.buff?.id !== 'phase' && dist(p.x, p.y, hex.x, hex.y) < hex.r + 4 &&
           hasLineOfSight(f, hex.x, hex.y, p.x, p.y)) damagePlayer(hex.dmg, hex);
       if (game.mode !== 'play') return;
     }
   }
 
-  return { attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
+  return { updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
 }

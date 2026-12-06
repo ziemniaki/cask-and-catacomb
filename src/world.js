@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=27';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=28';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -561,7 +561,7 @@ export function collidesProps(floor, x, y, radius, prevX = null, prevY = null) {
   const reach = PROP_HALF + radius;
   for (let i = 0; i < props.length; i++) {
     const pr = props[i];
-    if (pr.hp <= 0 || (pr.type !== 'barrel' && pr.type !== 'chest')) continue;
+    if (pr.hp <= 0 || (pr.type !== 'barrel' && pr.type !== 'chest' && pr.type !== 'sahurCrate')) continue;
     if (Math.abs(x - pr.x) >= reach || Math.abs(y - pr.y) >= reach) continue;
     if (prevX !== null && prevY !== null && Math.abs(prevX-pr.x) < reach && Math.abs(prevY-pr.y) < reach &&
         (x-pr.x)**2 + (y-pr.y)**2 >= (prevX-pr.x)**2 + (prevY-pr.y)**2) continue;

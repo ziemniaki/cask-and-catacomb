@@ -185,6 +185,12 @@ export const SFX = {
     this.tone('sine', 82.4, 61.7, 1.4, 0.09, 0.12);
     this.tone('sine', 1568, 784, 0.7, 0.06, 0.15);
   },
+  tungSummon() {
+    this.tone('triangle',460,290,0.055,0.12,0);
+    this.tone('triangle',510,310,0.055,0.12,0.07);
+    this.tone('triangle',560,330,0.07,0.13,0.14);
+  },
+  tungBonk() { this.tone('triangle',390,170,0.08,0.11);this.noise(0.05,0.08,900,3400); },
   rollerBounce() { this.tone('triangle', 260, 420, 0.06, 0.08); this.noise(0.04, 0.06, 1200, 4000); },
   achievement() { this.tone('sine', 660, 880, 0.12, 0.035); this.tone('triangle', 990, 1320, 0.14, 0.025, 0.08); },
   gravelordCharge() {

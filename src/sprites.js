@@ -1,4 +1,4 @@
-import { defineSprites } from './sprite-art.js';
+import { defineSprites } from './sprite-art.js?v=1';
 export const SPRITES = {};
 
 export function buildAllSprites() {

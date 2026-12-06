@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=2';
-import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=27';
-import { SPRITES } from './sprites.js?v=26';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=3';
+import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=28';
+import { SPRITES } from './sprites.js?v=27';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=85';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=86';
 
 export function createRenderer(canvas, {highDpi = true, performanceMode = false} = {}) {
   if (typeof document === 'undefined' || typeof window === 'undefined' || !canvas?.getContext) {
@@ -664,7 +664,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     }
     for (const prop of floor.props) {
       if (prop.hp > 0 && inView(prop.x, prop.y, 11)) {
-        drawSprite(prop.type, prop.x, prop.y);
+        if(prop.summoned && prop.life<1.5 && Math.floor(time*10)%2===0)ctx.globalAlpha=.55;
+        if(prop.type==='sahurCrate')drawSprite('prop_sahur_crate',prop.x,prop.y,16,12);
+        else drawSprite(prop.type, prop.x, prop.y);
+        ctx.globalAlpha=1;
         if(prop.sovereignChest){outline('#e8b838',prop.x-9,prop.y-8,18,16);rect(prop.locked?'#d9263e':'#ffe38a',prop.x-2,prop.y-2,4,4);}
       }
     }
@@ -767,6 +770,17 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       const bob = cat.vx || cat.vy ? Math.sin(time * 12) * 1.2 : 0;
       shadow(cat.x, cat.y + 6, 6, 2.5);
       drawSprite(cat.sprite, cat.x, cat.y + bob);
+    }
+    const tungs=game.tungs;
+    if(tungs)for(let i=0;i<tungs.length;i++){
+      const t=tungs[i];if(t.hp<=0||t.life<=0||!inView(t.x,t.y,22))continue;
+      shadow(t.x,t.y+8,6.5,2.8);
+      const spr=t.bonkAnim>0?'tung_bonk':(Math.floor(t.walkAnim)%2?'tung1':'tung0');
+      ctx.save();ctx.translate(Math.floor(t.x),Math.floor(t.y));ctx.scale(t.facing,1);
+      if(t.life<1.5&&Math.floor(time*10)%2===0)ctx.globalAlpha=.55;
+      if(t.hurtFlash>0)ctx.drawImage(getFlashSprite(spr),-8,-9,16,18);else drawSprite(spr,0,0,16,18);
+      ctx.restore();
+      if(t.hp<t.maxHp){rect('#1a0c12',t.x-7,t.y-13,14,2);rect('#e8b85a',t.x-7,t.y-13,14*t.hp/t.maxHp,2);}
     }
     for (const enemy of floor.enemies) {
       if (enemy.hp <= 0) continue;
@@ -1118,7 +1132,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.save();
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
-      if (shot.kind === 'arrow' || shot.kind === 'bolt') {
+      if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
+      } else if (shot.kind === 'arrow' || shot.kind === 'bolt') {
         rect(shot.color, -6, -1.5, 12, 3);
         rect('#fff', 3, -2, 3, 4);
       } else if (shot.kind === 'frost') {
