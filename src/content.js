@@ -297,6 +297,17 @@ export const WEAPONS = {
 };
 
 export const HEADGEAR = {
+  clover: {
+    id: 'clover', name: 'CLOVER BOW', sprite: 'gear_clover',
+    desc: 'Gambler ribbon bow. Secretly pre-rolls a 10% chance to negate the next hit (including self-backfire). Scales up to 40% + Luck synergy.',
+    upgrades: [
+      'Tempered: Hidden hit-negation odds rise to 16%.',
+      'Mystic: 22% hit-negation odds & +10% coin value.',
+      'Super: 28% hit-negation odds & +8% crit chance.',
+      'Exalted: 34% hit-negation odds & +15% coin value.',
+      'Legendary: 40% hit-negation odds & JACKPOT COUNTER (+35 coins + guaranteed 2x CRIT on your next attack after a save!).'
+    ]
+  },
   "helmet": {
     "id": "helmet",
     "name": "IRON HELM",
@@ -967,6 +978,10 @@ export function playerLuck(player) {
 }
 export function goldMultiplier(player) {
   let mult = 1;
+  if (player?.headgear === 'clover') {
+    const lvl = itemLevel(player, 'clover');
+    mult += lvl >= 5 ? 0.15 : lvl >= 3 ? 0.10 : 0;
+  }
   if (player?.headgear === 'hat' && itemLevel(player, 'hat') >= 3) mult += 0.15;
   if (player?.shoes === 'nokia3310') {
     const sl = itemLevel(player, 'nokia3310');
@@ -1090,4 +1105,23 @@ export function pickWeightedWeapon(depth, luck = 0, roll = Math.random()) {
     if (target <= 0) return entry.id;
   }
   return entries[entries.length - 1].id;
+}
+
+export const CLOVER_SAVE_BY_LEVEL = [0, 0.10, 0.16, 0.22, 0.28, 0.34, 0.40];
+export function gambleSaveChance(player) {
+  if (!player || player.headgear !== 'clover') return 0;
+  const lvl = Math.max(1, Math.min(MAX_ITEM_LEVEL, player.itemLevels?.clover || 1));
+  const base = CLOVER_SAVE_BY_LEVEL[lvl] || 0.10;
+  return Math.min(0.50, base + playerLuck(player) * 0.16);
+}
+export function rollGambleSafe(player, roll = Math.random()) {
+  if (!player || player.headgear !== 'clover') {
+    if (player) player.gambleSafe = false;
+    return false;
+  }
+  player.gambleSafe = roll < gambleSaveChance(player);
+  return player.gambleSafe;
+}
+export function cloverCritBonus(player) {
+  return player?.headgear === 'clover' && itemLevel(player, 'clover') >= 4 ? 0.08 : 0;
 }

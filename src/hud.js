@@ -1,8 +1,8 @@
-import { spriteIcon } from './item-icons.js?v=85';
-import { attackBlocked, dashRestricted } from './combat.js?v=96';
+import { spriteIcon } from './item-icons.js?v=86';
+import { attackBlocked, dashRestricted } from './combat.js?v=97';
 import {
   WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=31';
+} from './content.js?v=32';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -15,9 +15,8 @@ function updateGearSlot(element, slot, item, level) {
   const name = level && item ? tierName(item.name, level) + ' · Level ' + level : item?.name ?? 'None';
   if (element.getAttribute('data-item') === name) return;
   const sprite = item?.sprite ?? (slot === 'Hat' ? 'gear_helmet' : 'shoe_hazmat');
-  const icon = document.createElement('img');
-  icon.src = './assets/hud/' + sprite + '.png';
-  icon.alt = '';
+  const icon = sprite === 'gear_clover' ? spriteIcon(sprite, name) : document.createElement('img');
+  if (sprite !== 'gear_clover') { icon.src = './assets/hud/' + sprite + '.png'; icon.alt = ''; }
   element.title = slot + ' · ' + name;
   element.setAttribute('role', 'img');
   element.setAttribute('aria-label', element.title);

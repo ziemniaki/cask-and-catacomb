@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=31';
+import { WEAPONS } from './content.js?v=32';
 
 export const ACHIEVEMENTS = [
   {
@@ -497,6 +497,8 @@ export const ACHIEVEMENTS = [
   { id: 'jordan_bowling', title: 'Creased', tier: 'odd', pts: 350, desc: 'Dropped two foes in a single Jordan dash.' },
   { id: 'tung_swarm', title: 'TUNG TUNG TUNG', tier: 'odd', pts: 350, desc: 'Three frantic logs running at once. Absolute carpentry chaos.' },
   { id: 'osha_violation', title: 'OSHA Violation', tier: 'odd', pts: 450, desc: 'A Legendary Tung bonked a Warden or Boss into retirement.' },
+  { id: 'card_counter', title: 'Card Counter', tier: 'odd', pts: 350, desc: 'Dodged three hits in a row with the Clover Bow without getting scratched.' },
+  { id: 'house_always_wins', title: 'House Always Wins', tier: 'odd', pts: 500, desc: 'Cleared Floor -10 in Nightmare mode wearing the Clover Bow.' },
   { id: 'invader_slain', title: 'Go Back To Your Own Basement', tier: 'odd', pts: 600, desc: 'Banished a Dark Spirit and pocketed their lunch money.' },
   { id: 'soul_eater', title: 'Identity Theft', tier: 'odd', pts: 400, desc: "Absorbed another adventurer's soul. Tastes like stale ale." },
   { id: 'cud_spitter', title: 'Chew Your Food', tier: 'odd', pts: 300, desc: "Spat a wall-phasing wad of stolen bullets into someone's face." },
@@ -570,8 +572,10 @@ export function recordAchievementEvent(game, event, data = {}) {
       if((e.isFloorBoss||e.isGravelord||e.type==='lich'||e.sovereignGuard)&&p.hp===1)unlock('one_hp_feat');
       break;
     }
+    case 'gambleSave': if ((data.streak || 0) >= 3) unlock('card_counter'); break;
     case 'floorClear':
       if((game.curFloor?.depth||0)<1||f.floorClearedRewarded)return;
+      if (game.curFloor?.depth === 10 && p.ultra && p.headgear === 'clover') unlock('house_always_wins');
       f.floorClearedRewarded=true;if(!f.floorDamageTaken)bump('hitlessFloors');if(p.hp===1)unlock('one_hp_feat');break;
     case 'floorChange': {
       const {from,to}=data;
@@ -616,6 +620,7 @@ export function recordAchievementEvent(game, event, data = {}) {
     case 'pause':if((game.curFloor?.enemies||[]).some(e=>e.hp>0&&Math.hypot(e.x-p.x,e.y-p.y)<52)){bump('panicPauses');if(c.panicPauses>=5)unlock('panic_pause');}break;
     case 'standStill':unlock('stand_still');break;
     case 'victory': {
+      if (p.ultra && p.headgear === 'clover' && (game.maxDepth || game.curFloor?.depth || 0) >= 10) unlock('house_always_wins');
       if(f.neverEquippedShoes)unlock('win_no_shoes');if(f.neverEquippedHat)unlock('win_no_hat');
       if(f.neverEquippedShoes&&f.neverEquippedHat)unlock('win_naked');
       const id=p.weapons?.[p.activeSlot||0],w=WEAPONS[id];

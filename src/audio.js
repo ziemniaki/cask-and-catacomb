@@ -185,6 +185,10 @@ export const SFX = {
     this.tone('sine', 82.4, 61.7, 1.4, 0.09, 0.12);
     this.tone('sine', 1568, 784, 0.7, 0.06, 0.15);
   },
+  jackpotSave() {
+    this.tone('triangle', 660, 880, 0.07, 0.12);
+    this.tone('sine', 990, 1320, 0.12, 0.11, 0.06);
+  },
   invaderArrival() {
     this.tone('triangle', 660, 165, 0.65, 0.12);
     this.tone('sine', 82, 41, 0.9, 0.12);

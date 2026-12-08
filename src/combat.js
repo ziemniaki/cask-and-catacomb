@@ -1,13 +1,13 @@
-import { pickInvaderProfile } from './invaders.js?v=2';
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=5';
-import { recordAchievementEvent } from './achievements.js?v=31';
-import { SFX } from './audio.js?v=30';
-import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=31';
+import { pickInvaderProfile } from './invaders.js?v=3';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=6';
+import { recordAchievementEvent } from './achievements.js?v=32';
+import { SFX } from './audio.js?v=31';
+import { MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=32';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=89';
+} from './world.js?v=90';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -93,13 +93,37 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return false;
   }
 
-  function damagePlayer(amount, source, backfire = false, cause = 'other') {
+  function damagePlayer(amount, source = null, backfire = false, cause = 'other') {
     const p = game.player;
     if (game.mode !== 'play' || (!backfire && (p.invuln > 0 || p.dashTime > 0 || protectedOnArrival()))) return false;
+    if (amount <= 0 || p.buff?.id === 'phase' || (p.headgear === 'clover' && p.invuln > 0)) return false;
+    const gambleEligible = p.headgear === 'clover' && !source?.bypassGamble;
+    if (gambleEligible) {
+      if (p.gambleSafe) {
+        p.invuln = Math.max(p.invuln || 0, 0.70);
+        p.gambleStreak = (p.gambleStreak || 0) + 1;
+        SFX.jackpotSave();
+        particles(p.x, p.y, '#ffe375', 6, 85);
+        particles(p.x, p.y, '#d9223a', 4, 70);
+        const callout = ['777!', 'JACKPOT!', 'BLUFFED!', 'LUCKY!'][randInt(0, 3)];
+        floatText(p.x, p.y - 18, callout, '#ffe375');
+        if (itemLevel(p, 'clover') >= MAX_ITEM_LEVEL) {
+          game.coins += 35;
+          floatText(p.x, p.y - 30, '+35g · 2x CRIT!', '#ff708a');
+          p.gambleCritTimer = 2.5;
+        }
+        recordAchievementEvent(game, 'gambleSave', { streak: p.gambleStreak });
+        rollGambleSafe(p);
+        refreshHud();
+        return false;
+      }
+      p.gambleStreak = 0;
+    }
     const armor = helmetArmor(p);
     const raw = amount * (1 - armor);
     const damage = Math.max(1, Math.floor(raw) + (Math.random() < (raw - Math.floor(raw)) ? 1 : 0));
     p.hp = Math.max(0, p.hp - damage);
+    if (gambleEligible) rollGambleSafe(p);
     recordAchievementEvent(game, 'playerHit', {cause});
     const nokiaLv = p.shoes === 'nokia3310' ? itemLevel(p, 'nokia3310') : 0;
     const baseInvuln = 0.72 + (nokiaLv >= 5 ? 0.25 : nokiaLv >= 2 ? 0.10 : 0);
@@ -292,7 +316,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         if (!p.weapons[1]) { p.weapons[1] = st.id; returnedDirect = true; }
         else f.pickups.push({ kind: 'weapon', weaponId: st.id, x, y, bob: 0 });
       } else if (st.kind === 'gear') {
-        if (!p.headgear) { p.headgear = st.id; syncMaxHp(p); returnedDirect = true; }
+        if (!p.headgear) { p.headgear = st.id; if (st.id === 'clover') { rollGambleSafe(p); p.gambleStreak = 0; } syncMaxHp(p); returnedDirect = true; }
         else f.pickups.push({ kind: 'gear', gearId: st.id, x, y, bob: 0 });
       } else if (st.kind === 'shoes') {
         if (!p.shoes) { p.shoes = st.id; syncMaxHp(p); returnedDirect = true; }
@@ -396,7 +420,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const p = game.player, f = game.curFloor;
     if (game.mode !== 'play' || game.paused || p.shoes !== 'jordans' || p.dashTime <= 0) return;
     const j = jordanStats(p), dx = p.x-prevX, dy = p.y-prevY;
-    let chance = 0.08 + j.crit;
+    let chance = 0.08 + j.crit + cloverCritBonus(p);
     if (p.headgear === 'hood') { const l=itemLevel(p,'hood'); chance += l>=6 ? 0.15 : l>=4 ? 0.10 : 0; }
     if (p.headgear === 'hat') { const l=itemLevel(p,'hat'); chance += l>=6 ? 0.22 : l>=5 ? 0.15 : 0.08; }
     if (p.buff?.id === 'luck') chance += 0.12;
@@ -454,7 +478,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return prop ? angleTo(p, prop) : facing;
   }
 
-  function meleeAttack(w, angle, critChance, multiplier) {
+  function meleeAttack(w, angle, critChance, multiplier, jackpot = false) {
     const p = game.player;
     const f = game.curFloor;
     SFX[w.sound || w.id]();
@@ -470,7 +494,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       p.ghostCud--;slash.cudFired=true;SFX.cudSpit();
       const x=p.x+Math.cos(angle)*14,y=p.y+Math.sin(angle)*14;
       (game.projectiles ||= []).push({from:'player',weaponId:'ghostraffe',kind:'spectralCud',phasing:true,x,y,launchOrigin:{x:p.x,y:p.y},
-        vx:Math.cos(angle)*330,vy:Math.sin(angle)*330,hit:new Set(),dmg:(w.cudDmg||6)*multiplier,critical:false,pierce:2,bounces:0,color:'#54ff9f',life:.85});
+        vx:Math.cos(angle)*330,vy:Math.sin(angle)*330,hit:new Set(),dmg:(w.cudDmg||6)*multiplier*(jackpot?2:1),critical:jackpot,pierce:2,bounces:0,color:'#54ff9f',life:.85});
       particles(x,y,'#54ff9f',7,70);
     }
 
@@ -535,8 +559,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         if(p.ghostGulps%4===0&&!p.ultra&&p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);floatText(p.x,p.y-18,'BURP +1 HP','#59ff88');refreshHud();}
         recordAchievementEvent(game,'ghostGulp');continue;
       }
-      const critical = inTip || Math.random() < critChance;
-      const tipMult = inTip ? 1.6 : critical ? 1.65 : 1;
+      const critical = jackpot || inTip || Math.random() < critChance;
+      const tipMult = jackpot ? 2 : inTip ? 1.6 : critical ? 1.65 : 1;
       const knockMult = inTip ? 1.35 : 1;
       if(inTip){slash.tipChomp=true;e.slowT=Math.max(e.slowT||0,.35);floatText(e.x,e.y-18,'CHOMP!','#9cf5b2');}
       const fireWeakness = w.id === 'flame' && e.type === 'mummy' ? 1.8 : 1;
@@ -635,7 +659,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     });
   }
 
-  function shootLaser(w, critical, multiplier) {
+  function shootLaser(w, critical, multiplier, jackpot = false) {
     const p = game.player;
     const f = game.curFloor;
     SFX.laser();
@@ -654,7 +678,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     for (const e of [...f.enemies]) {
       if (e.hp > 0 && bodyHitTime(e, p.x, p.y, x - p.x, y - p.y, 3) !== Infinity &&
           hasLineOfSight(f, p.x, p.y, e.x, e.y)) {
-        damageEnemy(e, w.dmg * multiplier * (critical ? 1.5 : 1), p.fx * 110, p.fy * 110, critical);
+        damageEnemy(e, w.dmg * multiplier * (jackpot ? 2 : critical ? 1.5 : 1), p.fx * 110, p.fy * 110, critical);
       }
     }
     for (const prop of (f.props || [])) {
@@ -744,7 +768,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return null;
   }
 
-  function launchGrassVine(w, critChance, multiplier) {
+  function launchGrassVine(w, critChance, multiplier, jackpot = false) {
     const p = game.player;
     const f = game.curFloor;
     if (!game.vines) return;
@@ -756,7 +780,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
     const extraCrit = Math.max(0, critChance - (w.crit || 0.22));
     const hitsTotal = rollGrassHits(w, extraCrit);
-    const critical = hitsTotal >= 2;
+    const critical = jackpot || hitsTotal >= 2;
     const found = findVineTarget(p, w.range);
     let waypoints;
     let target = null;
@@ -796,7 +820,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       coilT: 0,
       hitsLeft: hitsTotal,
       hitsDone: 0,
-      dmg: w.dmg * multiplier,
+      dmg: w.dmg * multiplier * (jackpot ? 2 : 1),
       knock: w.knock,
       critical,
       speed: w.vineSpeed || 504,
@@ -1012,7 +1036,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       else if (hl >= 5) speed *= 0.90;
     }
     const multiplier = p.buff?.id === 'berserk' ? 2 : 1;
-    let chance = (w.crit || 0.08);
+    const jackpot = (p.gambleCritTimer || 0) > 0;
+    if (jackpot) { p.gambleCritTimer = 0; floatText(p.x, p.y - 24, 'JACKPOT CRIT!', '#ffe375'); }
+    let chance = (w.crit || 0.08) + cloverCritBonus(p);
     if (p.headgear === 'hat') {
       const hl = itemLevel(p, 'hat');
       chance += hl >= 6 ? 0.22 : hl >= 5 ? 0.15 : 0.08;
@@ -1035,16 +1061,16 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     p.fx = Math.cos(angle);
     p.fy = Math.sin(angle);
     if (w.vine) {
-      launchGrassVine(w, chance, multiplier);
+      launchGrassVine(w, chance, multiplier, jackpot);
       return;
     }
     if (w.type === 'melee') {
-      meleeAttack(w, angle, chance, multiplier);
+      meleeAttack(w, angle, chance, multiplier, jackpot);
       return;
     }
 
-    const critical = Math.random() < chance;
-    const damage = w.dmg * multiplier * (critical ? 1.6 : 1);
+    const critical = jackpot || Math.random() < chance;
+    const damage = w.dmg * multiplier * (jackpot ? 2 : critical ? 1.6 : 1);
     if (w.type === 'ranged') {
       SFX[w.sound]();
       const shots = w.shots || 1;
@@ -1063,7 +1089,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (!p.grabbedBy) moveWithCollision(game.curFloor, p, -p.fx * w.recoil, -p.fy * w.recoil, 6.2, true);
       particles(p.x + p.fx * 12, p.y + p.fy * 12, w.color, 7, 90);
       if (Math.random() < (w.sparkChance || 0.25)) {
-        firePlayerShot(angle + rand(-1.3, 1.3), 280, { kind: 'spark', dmg: 2.5 * multiplier, critical: false, pierce: 1, bounces: 2, color: '#ff9640', life: 0.65 });
+        firePlayerShot(angle + rand(-1.3, 1.3), 280, { kind: 'spark', dmg: 2.5 * multiplier * (jackpot ? 2 : 1), critical: jackpot, pierce: 1, bounces: 2, color: '#ff9640', life: 0.65 });
       }
       if (p.coltAmmo === 0) {
         p.reloadTimer = w.reloadTime;
@@ -1072,7 +1098,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         floatText(p.x, p.y - 16, 'RELOAD!', w.color);
       }
     } else if (w.id === 'laser') {
-      shootLaser(w, critical, multiplier);
+      shootLaser(w, critical, multiplier, jackpot);
     }
   }
 
@@ -2015,6 +2041,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           if (chosen.id === 'colt') p.reloadTimer = 0;
           if (p.weapons[0] === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
         } else if (chosen.kind === 'gear') {
+          if (p.headgear === 'clover') { p.gambleSafe = false; p.gambleStreak = 0; p.gambleCritTimer = 0; }
           p.headgear = null;
           syncMaxHp(p);
         } else if (chosen.kind === 'shoes') {

@@ -1,5 +1,5 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { defineSprites } from './sprite-art.js?v=3';
+import { defineSprites } from './sprite-art.js?v=4';
 
 export function getEnemySprite(enemy) {
   let sprite = enemy.sprite;

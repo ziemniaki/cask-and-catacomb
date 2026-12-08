@@ -1,9 +1,9 @@
-import { compareRuns, runScore } from '../src/ranking.js?v=33';
+import { compareRuns, runScore } from '../src/ranking.js?v=34';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lootLocker } from '../src/lootlocker-config.js';
-import { fetchRunPage, submitRun } from '../src/lootlocker.js?v=33';
-import { formatGold, formatTime } from '../src/ledger.js?v=105';
+import { fetchRunPage, submitRun } from '../src/lootlocker.js?v=34';
+import { formatGold, formatTime } from '../src/ledger.js?v=106';
 
 test('board gold and elapsed time use capped display values', () => {
   assert.deepEqual([0, 999, 1000, 21749, 1e6, 999e6, 1e9].map(formatGold), ['0', '999', '1k', '21.7k', '1M', '999M', '999M']);

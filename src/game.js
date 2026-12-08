@@ -1,24 +1,24 @@
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=2';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=31';
-import { createAchievementUI } from './ui.js?v=33';
-import { bindHud } from './hud.js?v=103';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=3';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=32';
+import { createAchievementUI } from './ui.js?v=34';
+import { bindHud } from './hud.js?v=104';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=84';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=105';
-import { SFX } from './audio.js?v=30';
-import { createCombat } from './combat.js?v=96';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=106';
+import { SFX } from './audio.js?v=31';
+import { createCombat } from './combat.js?v=97';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
-  rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=31';
+  rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
+} from './content.js?v=32';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=97';
-import { buildAllSprites } from './sprites.js?v=29';
+import { createRenderer } from './render.js?v=98';
+import { buildAllSprites } from './sprites.js?v=30';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=89';
+} from './world.js?v=90';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -240,7 +240,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -675,6 +675,7 @@ function upgradeOwnedItem(p, id, def, f, index) {
   }
   const next = cur + 1;
   p.itemLevels[id] = next;
+  if (id === 'clover' && p.headgear === 'clover' && !p.gambleSafe) rollGambleSafe(p);
   recordAchievementEvent(game, 'upgrade', {id});
   syncMaxHp(p);
   if (id === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
@@ -725,6 +726,10 @@ function usePickup(pickup) {
       upgradeOwnedItem(p, item.id, item, f, index);
     } else {
       p[playerKey] = item.id;
+      if (pickup.kind === 'gear') {
+        if (previous === 'clover') { p.gambleSafe = false; p.gambleStreak = 0; p.gambleCritTimer = 0; }
+        if (item.id === 'clover') { rollGambleSafe(p); p.gambleStreak = 0; }
+      }
       recordAchievementEvent(game, 'equip', {kind: pickup.kind});
       syncMaxHp(p);
       if (item.id === 'hazmat') {
@@ -978,6 +983,7 @@ function updatePlayer(dt) {
     }
   }
   p.swingAnim = Math.max(0, p.swingAnim - dt);
+  if (p.gambleCritTimer > 0) p.gambleCritTimer = Math.max(0, p.gambleCritTimer - dt);
   p.crownShowTimer = Math.max(0, p.crownShowTimer - dt);
   p.heat = Math.max(0, p.heat - dt * 24);
   p.instability = Math.max(0, p.instability - dt * 28);

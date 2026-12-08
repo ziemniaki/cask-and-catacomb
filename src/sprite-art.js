@@ -62,6 +62,13 @@ export function defineSprites(sprite) {
     '.....o..o.....', '..............'
   ]);
 
+  legacySprite('gear_clover', {
+    o: '#120b14', e: '#2ecc5e', l: '#8aff9e', d: '#157a36',
+    r: '#d9223a', p: '#ff6b81', g: '#ffd452'
+  }, [
+    '................', '...ooo....ooo...', '..olleoooolleo..',
+    '..oleeoppoeedo..', '..oleerggreedo..', '...oooroorooo...'
+  ]);
   legacySprite('gear_helmet', { o: '#14101c', m: '#8c96a8', l: '#cfd8e8', r: '#d93d4b' }, [
     '......rrrr......', '.....orrrro.....', '....oommmmoo....', '...ommllllmmo...',
     '...ommooommmo...', '...ommooommmo...', '....oommmmoo....'
