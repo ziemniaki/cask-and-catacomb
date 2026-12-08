@@ -1,4 +1,4 @@
-import { defineSprites } from './sprite-art.js?v=5';
+import { defineSprites } from './sprite-art.js?v=6';
 export const SPRITES = {};
 
 export function buildAllSprites() {
@@ -19,4 +19,5 @@ export function buildAllSprites() {
     });
     SPRITES[id] = canvas;
   });
+  SPRITES.item_pour = SPRITES.item_pour_chalice;
 }

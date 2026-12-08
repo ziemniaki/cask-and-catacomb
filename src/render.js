@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=7';
-import { WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=33';
-import { SPRITES } from './sprites.js?v=31';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=8';
+import { WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=34';
+import { SPRITES } from './sprites.js?v=32';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=92';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=93';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -666,7 +666,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       rect('#b8893c', mine.x + 3, mine.y - 1, 2, 2);
       rect(armed ? (blink ? '#ff3344' : '#7a1622') : '#ffd84d', mine.x - 1.5, mine.y - 1.5, 3, 3);
     }
-    if(floor.housePour&&!floor.housePour.drunk){const spot=floor.housePour;circle('#b832e638',spot.x,spot.y,9);drawSprite('item_pour',spot.x,spot.y,16,16);}
+    if(floor.housePour&&!floor.housePour.drunk){const spot=floor.housePour;circle('rgba(255, 217, 138, 0.14)',spot.x,spot.y+1,7);drawSprite(spot.sprite||'item_pour',spot.x,spot.y,16,16);}
     for (const prop of floor.props) {
       if (prop.hp > 0 && inView(prop.x, prop.y, 11)) {
         if(prop.summoned && prop.life<1.5 && Math.floor(time*10)%2===0)ctx.globalAlpha=.55;

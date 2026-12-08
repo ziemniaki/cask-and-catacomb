@@ -1,8 +1,8 @@
-import { spriteIcon, setSpriteImage } from './item-icons.js?v=88';
-import { attackBlocked, dashRestricted } from './combat.js?v=99';
+import { spriteIcon, setSpriteImage } from './item-icons.js?v=89';
+import { attackBlocked, dashRestricted } from './combat.js?v=100';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=33';
+} from './content.js?v=34';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};

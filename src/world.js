@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=33';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=34';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -60,7 +60,7 @@ export function createTavernFloor() {
   grid[8][4] = grid[8][12] = T.PILLAR;
   grid[10][8] = T.DOWN;
 
-  return {
+  const floor = {
     depth: 0, w, h, grid, blightTiles: [], blightLookup: new Map(), treasureFountains: [],
     iceTimers: new Float32Array(w * h), iceStyle: new Uint8Array(w * h), hasIce: false,
     torches: [
@@ -78,7 +78,7 @@ export function createTavernFloor() {
       { type: 'barrel', ...center(14, 9), hp: 1 }
     ],
     // Both mug bases rest at y = 4*TILE + 8 on the counter's top.
-    housePour: { x: 6.8*TILE, y: 4*TILE+2, interactY: 5*TILE+1, drunk: false },
+    housePour: { x: 6.8*TILE, y: 4*TILE+3, interactY: 5*TILE+1, drunk: false },
     pickups: [],
     enemies: [],
     barkeep: { x: 4.5 * TILE, y: 3.0 * TILE, counterY: 5*TILE+1, rumor: pick(BARKEEP_RUMORS) },
@@ -94,6 +94,8 @@ export function createTavernFloor() {
     stairsOpen: true,
     initialFoes: 0
   };
+  floor.housePour.sprite = pick(HOUSE_POUR_SPRITES);
+  return floor;
 }
 
 export function generateDungeonFloor(depth, player = null, scrollTargetFloor = null, snailTargetFloor = null, gravelordTargetFloor = null, invasionTargetFloor = null, options = null) {

@@ -1157,6 +1157,7 @@ export function weaponDisplayName(weaponId, modId=null) {
   const base=WEAPONS[weaponId]?.name||weaponId.toUpperCase();
   return WEAPON_MODS[modId] ? WEAPON_MODS[modId].label+' '+base : base;
 }
+export const HOUSE_POUR_SPRITES = ['item_pour_tankard', 'item_pour_bottle', 'item_pour_chalice', 'item_pour_dram'];
 export const HOUSE_POURS = [
   {id:'rotgut',name:'ROTGUT',line:'Tastes like rust. Swapped your sword for something meaner.'},
   {id:'hair_dog',name:'HAIR OF THE DOG',line:'Too numb to die once. 1-hit hangover shield.'},

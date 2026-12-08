@@ -62,11 +62,46 @@ export function defineSprites(sprite) {
     '.....o..o.....', '..............'
   ]);
 
-  sprite('item_pour', {o:'#120a14',g:'#c7d4e0',s:'#7c8a99',p:'#b832e6',l:'#f08cff',d:'#5e147d',w:'#ffffff',f:'#54ff9f'}, [
-    '................','......f.........','........w.......','...oooooooooo...',
-    '..ogwwwwggggso..','..ogllllllllso..','..ogwpppfpppso..','...ogppppppso...',
-    '...ogwppddpso...','...ogppdddpso...','....ogddddso....','....ogssssso....',
-    '....ogggggso....','....oooooooo....','................','................'
+  sprite('item_pour_tankard', {
+    o: '#140c0a', m: '#6c7582', l: '#a8b4c4', d: '#3f4652',
+    r: '#a81c2e', f: '#e35d6e', g: '#d9a441'
+  }, [
+    '................', '................', '................', '......f.........',
+    '................', '....oooooo......', '...ofrrrfro.....', '...oggggggooo...',
+    '...olmmdmmo.o...', '...olmmdmmooo...', '...oddddddo.....', '...oggggggo.....',
+    '....oooooo......', '................', '................', '................'
+  ]);
+  sprite('item_pour_bottle', {
+    o: '#140d0a', c: '#b8824a', k: '#784e26', g: '#3b5239',
+    h: '#789e72', d: '#213022', p: '#e3d5b8', r: '#a8222e'
+  }, [
+    '................', '................', '......ooo.......', '......oco.......',
+    '.....ookoo......', '.....oghgo......', '....ogggddo.....', '...oghggggdo....',
+    '...ogpprppdo....', '...ogprprpdo....', '...ogpppppdo....', '...odddddddo....',
+    '....ooooooo.....', '................', '................', '................'
+  ]);
+  const pourChalicePal = { o: '#140b0c', r: '#9e192b', h: '#e0485c', g: '#cf9b3c', l: '#f5d989', d: '#78501c' };
+  const pourChaliceRows = [
+    '................', '................', '................', '................',
+    '....ooooooo.....', '...ohrrrrrro....', '...olgggggdo....', '....olgggdo.....',
+    '.....oggdo......', '......ogdo......', '.....olggdo.....', '....oddddddo....',
+    '.....oooooo.....', '................', '................', '................'
+  ];
+  sprite('item_pour_chalice', pourChalicePal, pourChaliceRows);
+  sprite('item_pour', pourChalicePal, pourChaliceRows);
+  sprite('item_pour_dram', {
+    o: '#140c0a', g: '#b0a699', w: '#ede5d5', s: '#6e655c', a: '#c46a1f', l: '#f2ad49', d: '#6e2d0e'
+  }, [
+    '................', '................', '................', '................',
+    '................', '....ooooooo.....', '...ogwwggggo....', '...ogllllldo....',
+    '...ogwaaaado....', '...ogadddddo....', '....ogsssso.....', '....ogggggo.....',
+    '.....ooooo......', '................', '................', '................'
+  ]);
+  sprite('ui_pour', { w: '#f5f2eb' }, [
+    '................', '................', '....wwwwwwww....', '....ww....ww....',
+    '....wwwwwwww....', '....wwwwwwww....', '.....wwwwww.....', '......wwww......',
+    '.......ww.......', '.......ww.......', '.......ww.......', '.....wwwwww.....',
+    '....wwwwwwww....', '................', '................', '................'
   ]);
   sprite('prop_twitch', {o:'#140c0a',w:'#784a28',l:'#a66b3c',d:'#472814',i:'#4b5563',h:'#8f9eb0',g:'#ffd452',y:'#fff7bd'}, [
     '....oooooooo....','..oolllwwdddoo..','.ooihhhhhhhiiio.','.olwwdwwdwwdddo.',

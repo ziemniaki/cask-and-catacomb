@@ -1,26 +1,26 @@
-import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=88';
+import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=89';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=4';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=33';
-import { createAchievementUI } from './ui.js?v=35';
-import { bindHud } from './hud.js?v=106';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=5';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=34';
+import { createAchievementUI } from './ui.js?v=36';
+import { bindHud } from './hud.js?v=107';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=85';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=108';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=109';
 import { SFX } from './audio.js?v=32';
-import { createCombat } from './combat.js?v=99';
+import { createCombat } from './combat.js?v=100';
 import {
   HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=33';
+} from './content.js?v=34';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=100';
-import { buildAllSprites } from './sprites.js?v=31';
+import { createRenderer } from './render.js?v=101';
+import { buildAllSprites } from './sprites.js?v=32';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=92';
+} from './world.js?v=93';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -590,7 +590,7 @@ function findInteraction() {
   }
   consider('whiteboard', f.whiteboard, 29, 'High scores', 'scores');
   if (game.maxDepth === 0 && !p.ultra) consider('shady', f.shady, 32, 'Speak with Shady Fella in a Trench Coat', 'talk');
-  if(f.housePour&&!f.housePour.drunk)consider('housePour',f.housePour,44,'Drink the House Pour','item_pour');
+  if(f.housePour&&!f.housePour.drunk)consider('housePour',f.housePour,44,'Drink the House Pour','ui_pour');
   consider('barkeep', f.barkeep, 38, 'Talk to the barkeep', 'talk');
   if (f.merchant) {
     const { sold, offer } = f.merchant;
@@ -624,9 +624,9 @@ function updatePrompt() {
   const interaction = game.mode === 'play' && !game.paused ? findInteraction() : null;
   const label = interaction?.label || '';
   const icon = interaction?.icon || 'box';
-  const src = icon === 'item_pour' ? spriteIconUrl(icon) : './assets/hud/controls/' + icon + '.png?v=2';
+  const src = icon === 'ui_pour' ? spriteIconUrl(icon) : './assets/hud/controls/' + icon + '.png?v=2';
   if (ui.interactGlyph.getAttribute('src') !== src) {
-    if(icon==='item_pour'){setSpriteImage(ui.interactGlyph,icon);setSpriteImage(ui.promptGlyph,icon);}
+    if(icon==='ui_pour'){setSpriteImage(ui.interactGlyph,icon);setSpriteImage(ui.promptGlyph,icon);}
     else{ui.interactGlyph.onerror=null;ui.promptGlyph.onerror=null;ui.interactGlyph.setAttribute('src',src);ui.promptGlyph.setAttribute('src',src);}
   }
   const disabled = !interaction?.available || game.time < game.nextInteraction;
@@ -816,7 +816,7 @@ function interact() {
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
   if(interaction.type==='housePour'){
     const pour=pick(HOUSE_POURS);f.housePour.drunk=true;p.pourId=pour.id;p.weaponMods ||= {};
-    SFX.pourSip();spawnParticles(p.x,p.y,'#b832e6',14,95);
+    SFX.pourSip();spawnParticles(p.x,p.y,'#e8a838',9,95);spawnParticles(p.x,p.y,'#d94848',5,70);
     if(pour.id==='rotgut'){const wid=pick(Object.keys(WEAPONS).filter(id=>id!=='sword'&&(WEAPONS[id].minFloor||1)<=1));p.weapons[0]=wid;p.activeSlot=0;
       if(Math.random()<.35)p.weaponMods[wid]=rollWeaponMod(wid,0,100,0);floatText(p.x,p.y-20,weaponDisplayName(wid,p.weaponMods[wid]),'#c86bff');}
     if(pour.id==='hair_dog')p.hangoverShield=true;
