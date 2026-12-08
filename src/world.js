@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=30';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon } from './content.js?v=31';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -10,11 +10,11 @@ function catAt(x, y, sprite, name) {
   return { achievementId: x + ',' + y, x, y, vx: 0, vy: 0, sprite, moveT: rand(1, 1.5), petCd: 0, name };
 }
 
-function rollVampireMerchantOffer() {
+export function rollVampireMerchantOffer() {
   const roll = Math.random();
   if (roll < 0.50) {
     const pickItem = pick([
-      { kind: 'weapon', id: 'mudmud', name: 'MUD MUD SAHUR' },
+      { kind: 'weapon', id: 'bow', name: 'MAGIC ARROW' },
       { kind: 'weapon', id: 'crossbow', name: 'REPEATER' },
       { kind: 'elixir', id: 'elixir', name: 'MYSTERY ELIXIR' }
     ]);
@@ -40,7 +40,7 @@ function rollVampireMerchantOffer() {
     { kind: 'weapon', id: 'flame', name: 'FLAME SWORD' },
     { kind: 'weapon', id: 'vampire', name: 'VAMPIRE BLADE' },
     { kind: 'weapon', id: 'icehammer', name: 'ICE HAMMER' },
-    { kind: 'weapon', id: 'bow', name: 'MAGIC ARROW' },
+    { kind: 'weapon', id: 'mudmud', name: 'MUD MUD SAHUR' },
     { kind: 'weapon', id: 'grass', name: 'GRASS SWORD' },
     { kind: 'lamp', id: 'lamp', name: 'BRASS LAMP' }
   ]);
@@ -396,58 +396,57 @@ export function makeEnemy(type, { x, y }, depth, isInitial = false, isMini = fal
   };
 }
 
-export function spawnLootAt(pickups, x, y, depth, playerOrHeadgear = null, forceEquipment = false) {
-  if(CROWN_VAULT_FLOORS[depth]) { spawnVaultLootAt(pickups,x,y,depth,playerOrHeadgear); return; }
-  const player = playerOrHeadgear && typeof playerOrHeadgear === 'object' ? playerOrHeadgear : null;
-  const luck = player ? playerLuck(player) : (playerOrHeadgear === 'hat' ? 0.11 : 0);
-  const rareChance = 0.13 + luck + depth * 0.018;
-  const roll = Math.random();
-  if (forceEquipment || roll < 0.56 + luck * 0.12) {
-    const position = { x, y, bob: rand(0, 6) };
-    if (player && Math.random() < 0.11) {
-      const owned = [];
-      for (const wid of (player.weapons || [])) {
-        if (wid && itemLevel(player, wid) < MAX_ITEM_LEVEL) owned.push({ kind: 'weapon', weaponId: wid });
+export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment = false) {
+  if (!player || typeof player !== 'object') player = null;
+  if (CROWN_VAULT_FLOORS[depth]) return spawnVaultLootAt(pickups, x, y, depth, player);
+  const luck = player ? playerLuck(player) : 0;
+  if (!forceEquipment) {
+    const roll = Math.random();
+    if (roll >= 0.56 + luck * 0.12) {
+      if (roll < 0.78) {
+        const dropped = { kind: 'vial', bonusId: pick(MAGIC_BONUSES).id, x, y, bob: rand(0, 6) };
+        pickups.push(dropped);
+        return dropped;
       }
-      if (player.headgear && !HEADGEAR[player.headgear]?.bossOnly && itemLevel(player, player.headgear) < MAX_ITEM_LEVEL) {
-        owned.push({ kind: 'gear', gearId: player.headgear });
+      let first;
+      const count = randInt(3, 6);
+      for (let i = 0; i < count; i++) {
+        const gem = Math.random() < 0.25;
+        const dropped = { kind: gem ? 'gem' : 'coin', val: gem ? 25 : 8, x, y,
+          vx: rand(-55, 55), vy: rand(-55, 55), bob: rand(0, 6) };
+        pickups.push(dropped);
+        first ||= dropped;
       }
-      if (player.shoes && itemLevel(player, player.shoes) < MAX_ITEM_LEVEL) {
-        owned.push({ kind: 'shoes', shoeId: player.shoes });
-      }
-      if ((player.lampLevel || 1) < MAX_ITEM_LEVEL) owned.push({ kind: 'lamp' });
-      if (owned.length) {
-        pickups.push({ ...pick(owned), ...position });
-        return;
-      }
-    }
-    const equipment = Math.random();
-    if (equipment < rareChance) {
-      const rarePool = ['laser', 'flame', 'colt', 'katana', 'grass', 'icehammer', 'vampire', 'ghostraffe']
-        .filter(id => (WEAPONS[id].minFloor || 1) <= depth);
-      pickups.push({ kind: 'weapon', weaponId: pick(rarePool), ...position });
-    } else if (equipment < 0.56) {
-      const commonPool = Object.keys(WEAPONS)
-        .filter(id => !WEAPONS[id].rare && (WEAPONS[id].minFloor || 1) <= depth);
-      pickups.push({ kind: 'weapon', weaponId: pick(commonPool), ...position });
-    } else if (equipment < 0.73) {
-      pickups.push({ kind: 'gear', gearId: pick(Object.keys(HEADGEAR).filter(id => !HEADGEAR[id].bossOnly)), ...position });
-    } else if (equipment < 0.90) {
-      pickups.push({ kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position });
-    } else if (!player || (player.lampLevel || 1) < MAX_ITEM_LEVEL) {
-      pickups.push({ kind: 'lamp', ...position });
-    } else {
-      pickups.push({ kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position });
-    }
-  } else if (roll < 0.78) {
-    pickups.push({ kind: 'vial', bonusId: pick(MAGIC_BONUSES).id, x, y, bob: rand(0, 6) });
-  } else {
-    const count = randInt(3, 6);
-    for (let i = 0; i < count; i++) {
-      const gem = Math.random() < 0.25;
-      pickups.push({ kind: gem ? 'gem' : 'coin', val: gem ? 25 : 8, x, y, vx: rand(-55, 55), vy: rand(-55, 55), bob: rand(0, 6) });
+      return first;
     }
   }
+  if (player) {
+    const owned = [];
+    for (const wid of (player.weapons || [])) {
+      if (WEAPONS[wid] && itemLevel(player, wid) < MAX_ITEM_LEVEL) owned.push({ kind: 'weapon', weaponId: wid });
+    }
+    if (HEADGEAR[player.headgear] && !HEADGEAR[player.headgear].bossOnly && itemLevel(player, player.headgear) < MAX_ITEM_LEVEL)
+      owned.push({ kind: 'gear', gearId: player.headgear });
+    if (SHOES[player.shoes] && itemLevel(player, player.shoes) < MAX_ITEM_LEVEL)
+      owned.push({ kind: 'shoes', shoeId: player.shoes });
+    if ((player.lampLevel || 1) < MAX_ITEM_LEVEL) owned.push({ kind: 'lamp' });
+    if (owned.length && Math.random() < resonanceChance(player)) {
+      const dropped = { ...pick(owned), x, y, bob: 0, lucky: true };
+      pickups.push(dropped);
+      return dropped;
+    }
+  }
+  // Category odds stay independent of depth, luck and the weapon rarity table.
+  const catRoll = Math.random();
+  const position = { x, y, bob: 0 };
+  let dropped;
+  if (catRoll < 0.56) dropped = { kind: 'weapon', weaponId: pickWeightedWeapon(depth, luck), ...position };
+  else if (catRoll < 0.73) dropped = { kind: 'gear', gearId: pick(Object.keys(HEADGEAR).filter(id => !HEADGEAR[id].bossOnly)), ...position };
+  else if (catRoll < 0.90) dropped = { kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position };
+  else if (!player || (player.lampLevel || 1) < MAX_ITEM_LEVEL) dropped = { kind: 'lamp', ...position };
+  else dropped = { kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position };
+  pickups.push(dropped);
+  return dropped;
 }
 
 export function isTileSolid(floor, tx, ty) {
@@ -819,14 +818,19 @@ export function placeGravelordShrine(floor) {
 }
 
 
-export function spawnVaultLootAt(pickups,x,y,depth,player=null,source='floor') {
-  const roll=Math.random(),position={x,y,bob:rand(0,6)};
-  if(source==='chest'&&roll<0.12) pickups.push({kind:'diamond',sprite:'item_diamond',val:500,...position});
-  else if(roll<0.42) pickups.push({kind:'vial',bonusId:pick(VAULT_POTION_IDS),...position});
+export function spawnVaultLootAt(pickups, x, y, depth, player = null, source = 'floor') {
+  const roll = Math.random(), position = { x, y, bob: rand(0, 6) };
+  const baseDiamond = 0.12;
+  const diamondChance = baseDiamond + (player ? playerLuck(player) : 0) * 0.16;
+  let dropped;
+  if (source === 'chest' && roll < diamondChance)
+    dropped = { kind: 'diamond', sprite: 'item_diamond', val: 500, lucky: roll >= baseDiamond, ...position };
+  else if (roll < 0.42) dropped = { kind: 'vial', bonusId: pick(VAULT_POTION_IDS), ...position };
   else if (roll < 0.58) {
-    if (!player?.ultra) pickups.push({ kind: 'heart', ...position });
-  }
-  else pickups.push({kind:'coin',val:randInt(75,180),...position});
+    if (!player?.ultra) dropped = { kind: 'heart', ...position };
+  } else dropped = { kind: 'coin', val: randInt(75, 180), ...position };
+  if (dropped) pickups.push(dropped);
+  return dropped;
 }
 
 function placeCrownStairs(floor) {

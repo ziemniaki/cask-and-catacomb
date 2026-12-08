@@ -1,9 +1,9 @@
-import { cacheInvaderRuns } from './invaders.js?v=1';
+import { cacheInvaderRuns } from './invaders.js?v=2';
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=32';
+import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=33';
 import { lootLocker } from './lootlocker-config.js';
-import { fetchRunPage, submitRun } from './lootlocker.js?v=32';
-import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=30';
+import { fetchRunPage, submitRun } from './lootlocker.js?v=33';
+import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=31';
 import { gearIcon, spriteIcon } from './item-icons.js?v=85';
 import { compactGold, pick } from './util.js?v=27';
 

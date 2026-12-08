@@ -1,4 +1,4 @@
-import { MAX_BONUS_DEPTH } from './content.js?v=30';
+import { MAX_BONUS_DEPTH } from './content.js?v=31';
 import { FINAL_DEPTH } from './util.js?v=26';
 
 export const MAX_BOARD_GOLD = 999_000_000;

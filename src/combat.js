@@ -1,13 +1,13 @@
-import { pickInvaderProfile } from './invaders.js?v=1';
+import { pickInvaderProfile } from './invaders.js?v=2';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=5';
-import { recordAchievementEvent } from './achievements.js?v=30';
+import { recordAchievementEvent } from './achievements.js?v=31';
 import { SFX } from './audio.js?v=30';
-import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=30';
+import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=31';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=88';
+} from './world.js?v=89';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -121,6 +121,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
+  function announceLuckyDrop(x, y) {
+    floatText(x, y - 16, 'LUCKY!', '#ffe375');
+    particles(x, y, '#ffe375', 5, 70);
+  }
+
   function breakProp(prop, source = null, angle = null) {
     if (prop.hp <= 0) return;
     if(prop.sovereignChest&&game.curFloor.enemies.some(e=>e.sovereignGuard&&e.hp>0)) {
@@ -151,7 +156,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         for(let i=0;i<6;i++)f.pickups.push({kind:'diamond',sprite:'item_diamond',val:500,x,y,vx:rand(-60,60),vy:rand(-60,60),bob:rand(0,6)});
       } else {
         if(prop.crownJewelChance&&Math.random()<prop.crownJewelChance&&canSpawnCrownJewel(game)) f.pickups.push({kind:'crownJewel',x,y,bob:0});
-        spawnVaultLootAt(f.pickups,x,y,f.depth,game.player,chest?'chest':'barrel');
+        const dropped = spawnVaultLootAt(f.pickups,x,y,f.depth,game.player,chest?'chest':'barrel');
+        if (dropped?.lucky) announceLuckyDrop(x, y);
         if(chest)for(let i=0;i<3;i++)f.pickups.push({kind:'coin',val:randInt(75,180),x,y,vx:rand(-50,50),vy:rand(-50,50),bob:0});
       }
       return;
@@ -162,7 +168,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         floatText(x, y - 22, game.scrollQuest.itemName.toUpperCase() + '!', '#6be8ff');
       }
       floatText(x, y - 14, 'TREASURE!', '#ffd452');
-      spawnLootAt(f.pickups, x, y, Math.max(1, f.depth), game.player, true);
+      const dropped = spawnLootAt(f.pickups, x, y, Math.max(1, f.depth), game.player, true);
+      if (dropped?.lucky) announceLuckyDrop(x, y);
       for (let i = 0; i < 4; i++) {
         f.pickups.push({ kind: 'coin', val: 10, x, y, vx: rand(-70, 70), vy: rand(-70, 70), bob: 0 });
       }
@@ -170,17 +177,19 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
 
     const roll = Math.random();
-    if (roll < 0.55) {
+    const luck = playerLuck(game.player);
+    if (roll < 0.55 - luck * 0.20) {
       const count = randInt(1, 3);
       for (let i = 0; i < count; i++) {
         f.pickups.push({ kind: 'coin', val: 5, x, y, vx: rand(-60, 60), vy: rand(-60, 60), bob: 0 });
       }
-    } else if (roll < 0.72) {
+    } else if (roll < 0.72 - luck * 0.20) {
       pushHeartOrDiamond(f, x, y);
-    } else if (roll < 0.85) {
+    } else if (roll < 0.85 - luck * 0.20) {
       f.pickups.push({ kind: 'vial', bonusId: MAGIC_BONUSES[randInt(0, MAGIC_BONUSES.length - 1)].id, x, y, bob: 0 });
     } else if (f.depth > 0) {
-      spawnLootAt(f.pickups, x, y, f.depth, game.player, true);
+      const dropped = spawnLootAt(f.pickups, x, y, f.depth, game.player, true);
+      if (roll < 0.85 || dropped?.lucky) announceLuckyDrop(x, y);
     }
   }
 
@@ -307,7 +316,15 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const roll = Math.random();
     if (roll < 0.13) pushHeartOrDiamond(f, x, y);
     else if (roll < 0.21) f.pickups.push({ kind: 'vial', bonusId: MAGIC_BONUSES[randInt(0, MAGIC_BONUSES.length - 1)].id, x, y, bob: 0 });
-    else if (roll < 0.27 + playerLuck(p) * 0.32) spawnLootAt(f.pickups, x, y, f.depth, p, true);
+    else {
+      // Offset the same roll past the unchanged 13% heart / 8% vial windows.
+      const dropRoll = roll - 0.21;
+      const baseDrop = 0.06, equipDrop = baseDrop + playerLuck(p) * 0.32;
+      if (dropRoll < equipDrop) {
+        const dropped = spawnLootAt(f.pickups, x, y, f.depth, p, true);
+        if (dropRoll >= baseDrop || dropped?.lucky) announceLuckyDrop(x, y);
+      }
+    }
 
     checkClearance();
     refreshHud();

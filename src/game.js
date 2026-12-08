@@ -1,24 +1,24 @@
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=1';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=30';
-import { createAchievementUI } from './ui.js?v=32';
-import { bindHud } from './hud.js?v=102';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=2';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=31';
+import { createAchievementUI } from './ui.js?v=33';
+import { bindHud } from './hud.js?v=103';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=84';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=104';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=105';
 import { SFX } from './audio.js?v=30';
-import { createCombat } from './combat.js?v=95';
+import { createCombat } from './combat.js?v=96';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=30';
+} from './content.js?v=31';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=96';
+import { createRenderer } from './render.js?v=97';
 import { buildAllSprites } from './sprites.js?v=29';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=88';
+} from './world.js?v=89';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([

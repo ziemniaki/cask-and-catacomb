@@ -23,6 +23,8 @@ export function tierColor(level = 1) {
 export const WEAPONS = {
   "sword": {
     "id": "sword",
+    "lootTier": "common",
+    "lootWeight": 10,
     "name": "IRON SWORD",
     "type": "melee",
     "dmg": 3,
@@ -42,6 +44,7 @@ export const WEAPONS = {
     ]
   },
   icehammer: {
+    lootTier: 'uncommon', lootWeight: 9,
     id: 'icehammer', name: 'ICE HAMMER', type: 'melee', minFloor: 2,
     dmg: 8.5, range: 40, arc: 1.9, cooldown: 0.64, knock: 200, breaksShield: true,
     freeze: 7, freezeRange: 54, iceDuration: 16, iceRadius: 12,
@@ -57,6 +60,8 @@ export const WEAPONS = {
   },
   "mudmud": {
     "id": "mudmud",
+    "lootTier": "rare",
+    "lootWeight": 5,
     "name": "MUD MUD SAHUR",
     "type": "melee",
     "minFloor": 1,
@@ -76,6 +81,8 @@ export const WEAPONS = {
   },
   "vampire": {
     "id": "vampire",
+    "lootTier": "uncommon",
+    "lootWeight": 9,
     "name": "VAMPIRE BLADE",
     "type": "melee",
     "minFloor": 3,
@@ -99,6 +106,8 @@ export const WEAPONS = {
   },
   "katana": {
     "id": "katana",
+    "lootTier": "uncommon",
+    "lootWeight": 9,
     "name": "KATANA",
     "type": "melee",
     "dmg": 3,
@@ -121,6 +130,8 @@ export const WEAPONS = {
   },
   "flame": {
     "id": "flame",
+    "lootTier": "uncommon",
+    "lootWeight": 9,
     "name": "FLAME SWORD",
     "type": "melee",
     "dmg": 5,
@@ -143,6 +154,8 @@ export const WEAPONS = {
   },
   "ghostraffe": {
     "id": "ghostraffe",
+    "lootTier": "rare",
+    "lootWeight": 8,
     "name": "GHOSTRAFFE",
     "type": "melee",
     "minFloor": 2,
@@ -171,6 +184,8 @@ export const WEAPONS = {
   },
   "crossbow": {
     "id": "crossbow",
+    "lootTier": "common",
+    "lootWeight": 9,
     "name": "REPEATER",
     "type": "ranged",
     "minFloor": 2,
@@ -195,6 +210,7 @@ export const WEAPONS = {
     ]
   },
   grass: {
+    lootTier: 'uncommon', lootWeight: 9,
     id: 'grass', name: 'GRASS SWORD', type: 'melee', minFloor: 2, vine: true,
     dmg: 6, range: 76, vineSpeed: 504, cooldown: 0.22, knock: 115, crit: 0.22,
     strikeOdds: [0.55, 0.35, 0.10, 0, 0],
@@ -210,6 +226,8 @@ export const WEAPONS = {
   },
   "bow": {
     "id": "bow",
+    "lootTier": "uncommon",
+    "lootWeight": 12,
     "name": "MAGIC ARROW",
     "type": "ranged",
     "dmg": 3,
@@ -232,6 +250,8 @@ export const WEAPONS = {
   },
   "colt": {
     "id": "colt",
+    "lootTier": "uncommon",
+    "lootWeight": 9,
     "name": "STEAM COLT",
     "type": "gun",
     "dmg": 5.5,
@@ -254,6 +274,8 @@ export const WEAPONS = {
   },
   "laser": {
     "id": "laser",
+    "lootTier": "rare",
+    "lootWeight": 6,
     "name": "STRAY LASER",
     "type": "laser",
     "rare": true,
@@ -1038,4 +1060,34 @@ export function invaderArchetype(weaponId) {
     case 'bow': case 'crossbow': case 'colt': case 'laser': return 'ranged';
     default: return 'melee';
   }
+}
+
+export function resonanceChance(player) {
+  return 0.11 + playerLuck(player) * 0.24;
+}
+
+export function weaponDropWeights(depth, luck = 0) {
+  const s = Math.max(0, Math.min(0.9, luck * 1.1 + Math.max(0, depth - 1) * 0.04));
+  const mult = { common: 1.0 - 0.35 * s, uncommon: 1.0 + 0.15 * s, rare: 1.0 + 0.90 * s };
+  const entries = [];
+  let total = 0;
+  for (const w of Object.values(WEAPONS)) {
+    if ((w.minFloor || 1) > depth) continue;
+    const tier = w.lootTier || 'uncommon';
+    const weight = (w.lootWeight || 8) * (mult[tier] ?? 1);
+    entries.push({ id: w.id, tier, weight });
+    total += weight;
+  }
+  return { entries, total };
+}
+
+export function pickWeightedWeapon(depth, luck = 0, roll = Math.random()) {
+  const { entries, total } = weaponDropWeights(depth, luck);
+  if (!entries.length) return 'sword';
+  let target = Math.max(0, Math.min(0.999999, roll)) * total;
+  for (const entry of entries) {
+    target -= entry.weight;
+    if (target <= 0) return entry.id;
+  }
+  return entries[entries.length - 1].id;
 }
