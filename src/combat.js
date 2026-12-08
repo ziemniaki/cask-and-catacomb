@@ -7,7 +7,7 @@ import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=91';
+} from './world.js?v=92';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 

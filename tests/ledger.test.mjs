@@ -3,8 +3,8 @@ import { ENEMY_TYPES } from '../src/content.js?v=33';
 import { compareRuns, runScore, validRun } from '../src/ranking.js?v=35';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { favourite, suggestedName } from '../src/ledger.js?v=107';
-import { spawnVaultLootAt } from '../src/world.js?v=91';
+import { favourite, suggestedName } from '../src/ledger.js?v=108';
+import { spawnVaultLootAt } from '../src/world.js?v=92';
 import { lootLocker } from '../src/lootlocker-config.js';
 import { gameFixture } from './game-fixture.mjs';
 

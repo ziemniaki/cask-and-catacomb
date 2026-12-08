@@ -4,7 +4,7 @@ import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } fr
 import { lootLocker } from './lootlocker-config.js';
 import { fetchRunPage, submitRun } from './lootlocker.js?v=35';
 import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=33';
-import { gearIcon, spriteIcon } from './item-icons.js?v=87';
+import { gearIcon, spriteIcon } from './item-icons.js?v=88';
 import { compactGold, pick } from './util.js?v=27';
 
 const NAME_KEY = 'cask_catacomb_name_v1';

@@ -77,10 +77,11 @@ export function createTavernFloor() {
       { type: 'barrel', ...center(2, 9), hp: 1 },
       { type: 'barrel', ...center(14, 9), hp: 1 }
     ],
-    housePour: { x: 6.8*TILE, y: 5*TILE+1, drawY: 4.7*TILE, drunk: false },
+    // Both mug bases rest at y = 4*TILE + 8 on the counter's top.
+    housePour: { x: 6.8*TILE, y: 4*TILE+2, interactY: 5*TILE+1, drunk: false },
     pickups: [],
     enemies: [],
-    barkeep: { x: 4.5 * TILE, y: 3.0 * TILE, rumor: pick(BARKEEP_RUMORS) },
+    barkeep: { x: 4.5 * TILE, y: 3.0 * TILE, counterY: 5*TILE+1, rumor: pick(BARKEEP_RUMORS) },
     merchant: { x: 13.5 * TILE, y: 4.5 * TILE, offer: rollVampireMerchantOffer(), sold: false },
     // Aim at the walkable edge so the solid board does not block interaction.
     whiteboard: { x: (boardX + 0.5) * TILE, y: (boardY + 1) * TILE + 1 },

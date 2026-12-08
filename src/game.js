@@ -1,25 +1,26 @@
+import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=88';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=4';
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=33';
 import { createAchievementUI } from './ui.js?v=35';
-import { bindHud } from './hud.js?v=105';
+import { bindHud } from './hud.js?v=106';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=85';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=107';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=108';
 import { SFX } from './audio.js?v=32';
-import { createCombat } from './combat.js?v=98';
+import { createCombat } from './combat.js?v=99';
 import {
   HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=33';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=99';
+import { createRenderer } from './render.js?v=100';
 import { buildAllSprites } from './sprites.js?v=31';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=91';
+} from './world.js?v=92';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -561,10 +562,11 @@ function findInteraction() {
   let bestDistance = Infinity;
   function consider(type, point, range, label, icon, available = true) {
     if (!point || (best?.available && !available)) return;
-    const distance = dist(p.x, p.y, point.x, point.y);
+    const targetY = point.counterY !== undefined && p.y >= 4*TILE ? point.counterY : point.y;
+    const distance = dist(p.x, p.y, point.x, targetY);
     // Prefer a usable action. Within the same priority, keep the closest target.
     if (distance >= range || (available === best?.available && distance >= bestDistance)) return;
-    if (!hasLineOfSight(f, p.x, p.y, point.x, point.y)) return;
+    if (!hasLineOfSight(f, p.x, p.y, point.x, point.interactY ?? targetY)) return;
     best = { type, ref: point, label, icon, available };
     bestDistance = distance;
   }
@@ -588,7 +590,7 @@ function findInteraction() {
   }
   consider('whiteboard', f.whiteboard, 29, 'High scores', 'scores');
   if (game.maxDepth === 0 && !p.ultra) consider('shady', f.shady, 32, 'Speak with Shady Fella in a Trench Coat', 'talk');
-  if(f.housePour&&!f.housePour.drunk)consider('housePour',f.housePour,34,'Drink the House Pour','drink');
+  if(f.housePour&&!f.housePour.drunk)consider('housePour',f.housePour,44,'Drink the House Pour','item_pour');
   consider('barkeep', f.barkeep, 38, 'Talk to the barkeep', 'talk');
   if (f.merchant) {
     const { sold, offer } = f.merchant;
@@ -622,10 +624,10 @@ function updatePrompt() {
   const interaction = game.mode === 'play' && !game.paused ? findInteraction() : null;
   const label = interaction?.label || '';
   const icon = interaction?.icon || 'box';
-  const src = './assets/hud/controls/' + icon + '.png?v=2';
+  const src = icon === 'item_pour' ? spriteIconUrl(icon) : './assets/hud/controls/' + icon + '.png?v=2';
   if (ui.interactGlyph.getAttribute('src') !== src) {
-    ui.interactGlyph.setAttribute('src', src);
-    ui.promptGlyph.setAttribute('src', src);
+    if(icon==='item_pour'){setSpriteImage(ui.interactGlyph,icon);setSpriteImage(ui.promptGlyph,icon);}
+    else{ui.interactGlyph.onerror=null;ui.promptGlyph.onerror=null;ui.interactGlyph.setAttribute('src',src);ui.promptGlyph.setAttribute('src',src);}
   }
   const disabled = !interaction?.available || game.time < game.nextInteraction;
   if (ui.interactLabel.textContent !== label) ui.interactLabel.textContent = label;
