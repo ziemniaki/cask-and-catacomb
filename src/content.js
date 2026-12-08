@@ -549,6 +549,7 @@ export function rollDungeonTheme() {
 }
 
 export const ENEMY_TYPES = {
+  goldrat: { name: 'Gilded Rat', sprite: 'en_goldrat0', hp: 7, spd: 118, dmg: 0, coins: 0, ai: 'goldrat', size: 13, minFloor: 99, specialOnly: true, isGoldRat: true, knockResist: .1 },
   invader: { name: 'Dark Spirit', sprite: 'en_invader0', hp: 24, spd: 86, dmg: 2, coins: 0, ai: 'invader', size: 16, minFloor: 99, specialOnly: true, isInvader: true, knockResist: 0.35 },
   "thief": {
     "name": "Thief",
@@ -819,7 +820,7 @@ export function getWeaponStats(player, weaponId) {
   const base = WEAPONS[weaponId] || WEAPONS.sword;
   const lvl = itemLevel(player, base.id);
   const w = { ...base, level: lvl };
-  if (lvl === 1) return w;
+
   switch (base.id) {
     case 'sword':
       if (lvl >= 2) w.cooldown *= 0.90;
@@ -906,6 +907,17 @@ export function getWeaponStats(player, weaponId) {
       if (lvl >= 6) { w.dmg += 2; w.range += 35; }
       break;
   }
+  const modId = player?.weaponMods?.[base.id];
+  switch (modId) {
+    case 'rabid': w.cooldown *= .78; w.range = Math.round((w.range || 60) * .85); break;
+    case 'cruel': w.dmg += 2; w.cooldown *= 1.22; break;
+    case 'greedy': w.dmg = Math.max(1.5, w.dmg - .5); w.greedyGold = 1.5; break;
+    case 'long': w.range = Math.round((w.range || 60) * 1.28); if(w.speed)w.speed=Math.round(w.speed*1.25); w.knock=Math.round((w.knock||80)*.9); break;
+    case 'violent': w.knock=Math.round((w.knock||80)*2.2); w.crit=(w.crit||.08)+.10; w.recoil=75; break;
+    case 'hollow': w.dmg+=2.5; w.hollowDim=.82; break;
+  }
+  w.mod = modId || null;
+  w.name = weaponDisplayName(base.id, modId);
   return w;
 }
 export function rollGrassHits(w, extraCrit = 0) {
@@ -976,7 +988,7 @@ export function playerLuck(player) {
   if (player?.buff?.id === 'luck') luck += 0.25;
   return luck;
 }
-export function goldMultiplier(player) {
+export function goldMultiplier(player, depth = 0) {
   let mult = 1;
   if (player?.headgear === 'clover') {
     const lvl = itemLevel(player, 'clover');
@@ -989,7 +1001,7 @@ export function goldMultiplier(player) {
     else if (sl >= 4) mult += 0.08;
   }
   if (player?.buff?.id === 'luck') mult += 0.25;
-  return mult;
+  return mult * (player?.pourId === 'black_bile' && depth >= 1 && depth <= 3 ? 2 : 1);
 }
 export function hasSlowImmunity(player) {
   return (player?.headgear === 'helmet' && itemLevel(player, 'helmet') >= 5) ||
@@ -1125,3 +1137,33 @@ export function rollGambleSafe(player, roll = Math.random()) {
 export function cloverCritBonus(player) {
   return player?.headgear === 'clover' && itemLevel(player, 'clover') >= 4 ? 0.08 : 0;
 }
+
+export const WEAPON_MODS = {
+  rabid: { id:'rabid', label:'RABID', color:'#ff5964', desc:'-22% cooldown, -15% reach.' },
+  cruel: { id:'cruel', label:'CRUEL', color:'#ff8a3d', desc:'+2.0 damage, +22% slower swing.' },
+  greedy: { id:'greedy', label:'GREEDY', color:'#ffd452', desc:'+50% kill gold, -0.5 damage.' },
+  long: { id:'long', label:'LONG', color:'#6be5ff', desc:'+28% reach/speed, -10% knockback.' },
+  violent: { id:'violent', label:'VIOLENT', color:'#ff4275', desc:'2.2x knockback & +10% crit, kicks you back.' },
+  hollow: { id:'hollow', label:'HOLLOW', color:'#c86bff', desc:'+2.5 damage, -18% lamp radius while held.' }
+};
+export const PREFIX_CHANCE_BY_TIER = { common:.24, uncommon:.14, rare:.07 };
+export function rollWeaponMod(weaponId, luck=0, bonusMult=1, roll=Math.random()) {
+  const w=WEAPONS[weaponId];if(!w)return null;
+  const chance=Math.min(.65,((PREFIX_CHANCE_BY_TIER[w.lootTier||'uncommon']??.14)+luck*.12)*bonusMult);
+  if(roll>=chance)return null;
+  const keys=Object.keys(WEAPON_MODS);return keys[Math.floor(Math.random()*keys.length)];
+}
+export function weaponDisplayName(weaponId, modId=null) {
+  const base=WEAPONS[weaponId]?.name||weaponId.toUpperCase();
+  return WEAPON_MODS[modId] ? WEAPON_MODS[modId].label+' '+base : base;
+}
+export const HOUSE_POURS = [
+  {id:'rotgut',name:'ROTGUT',line:'Tastes like rust. Swapped your sword for something meaner.'},
+  {id:'hair_dog',name:'HAIR OF THE DOG',line:'Too numb to die once. 1-hit hangover shield.'},
+  {id:'worm',name:'BOTTOM WORM',line:"Chewed it. Coughed up someone else's gear."},
+  {id:'blood_debt',name:'BLOOD DEBT',line:'+250g now. Floor -1 has 2 extra wardens & a bonus chest.'},
+  {id:'rage',name:'FERMENTED RAGE',line:'Floor -1: +2 Attack & 2.2x knockback. Swing wide.'},
+  {id:'black_bile',name:'BLACK BILE',line:'Dimmer lamp on Floor -1. 2x gold on Floors -1 to -3.'},
+  {id:'barrel_rot',name:'BARREL ROT',line:'Your next 4 smashed barrels burst with double loot.'},
+  {id:'dead_measure',name:'DEAD MEASURE',line:'The glass cracked. Your starting steel drank a Twisted Prefix.'}
+];

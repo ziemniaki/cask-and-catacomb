@@ -185,6 +185,10 @@ export const SFX = {
     this.tone('sine', 82.4, 61.7, 1.4, 0.09, 0.12);
     this.tone('sine', 1568, 784, 0.7, 0.06, 0.15);
   },
+  pourSip(){this.tone('sine',280,140,.08,.10);this.tone('triangle',420,660,.12,.09,.07);},
+  ratSqueak(){this.tone('sine',1200,1750,.06,.08);this.tone('sine',1650,1100,.05,.07,.05);},
+  caskJolt(){this.noise(.05,.08,400,1400);this.tone('square',190,120,.07,.08);},
+  grudgeClaim(){this.tone('sawtooth',140,196,.18,.10);this.tone('triangle',520,780,.12,.09,.06);},
   jackpotSave() {
     this.tone('triangle', 660, 880, 0.07, 0.12);
     this.tone('sine', 990, 1320, 0.12, 0.11, 0.06);

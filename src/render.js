@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=6';
-import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=32';
-import { SPRITES } from './sprites.js?v=30';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=7';
+import { WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=33';
+import { SPRITES } from './sprites.js?v=31';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=90';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=91';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -666,10 +666,12 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       rect('#b8893c', mine.x + 3, mine.y - 1, 2, 2);
       rect(armed ? (blink ? '#ff3344' : '#7a1622') : '#ffd84d', mine.x - 1.5, mine.y - 1.5, 3, 3);
     }
+    if(floor.housePour&&!floor.housePour.drunk){const spot=floor.housePour;circle('#b832e640',spot.x,spot.drawY||spot.y,9);drawSprite('item_pour',spot.x,(spot.drawY||spot.y)+Math.sin(time*5)*1.2,16,16);}
     for (const prop of floor.props) {
       if (prop.hp > 0 && inView(prop.x, prop.y, 11)) {
         if(prop.summoned && prop.life<1.5 && Math.floor(time*10)%2===0)ctx.globalAlpha=.55;
-        if(prop.type==='sahurCrate')drawSprite('prop_sahur_crate',prop.x,prop.y,16,12);
+        if(prop.twitching){const jig=(time%1.3<.25&&Math.sin(time*42)>.7)?1:0;circle('#ffd45228',prop.x,prop.y,10);drawSprite('prop_twitch',prop.x+jig,prop.y,16,16);}
+        else if(prop.type==='sahurCrate')drawSprite('prop_sahur_crate',prop.x,prop.y,16,12);
         else drawSprite(prop.type, prop.x, prop.y);
         ctx.globalAlpha=1;
         if(prop.sovereignChest){outline('#e8b838',prop.x-9,prop.y-8,18,16);rect(prop.locked?'#d9263e':'#ffe38a',prop.x-2,prop.y-2,4,4);}
@@ -710,6 +712,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
             if (Math.sin(time*8+x)>.88) rect('#ffffff',Math.floor(x+3),Math.floor(bobbedY-5),2,2);
           } else drawSprite('diamond', x, bobbedY, 16, 10);
           break;
+        case 'unpaidTab':circle('#d9223a33',x,y,10);drawSprite('prop_tab',x,y,16,12);break;
         case 'soul':
           circle('#ff476840', x, y + 1, 9 + Math.sin(time * 7) * 1.5);
           drawSprite('item_soul', x, bobbedY, 14, 14);
@@ -736,6 +739,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
           drawSprite('gear_crown', x, bobbedY);
           break;
         case 'weapon':
+          if(WEAPON_MODS[item.mod]){circle(WEAPON_MODS[item.mod].color+'38',x,y+1,11);const dx=Math.cos(time*4)*10,dy=Math.sin(time*4)*5;rect(WEAPON_MODS[item.mod].color,x+dx,y+dy,2,2);rect(WEAPON_MODS[item.mod].color,x-dx,y-dy,2,2);}
           circle('#ffe07338', x, y + 2, item.weaponId === 'icehammer' ? 12 : 10);
           drawSprite(WEAPONS[item.weaponId].sprite, x, bobbedY, item.weaponId === 'icehammer' ? 20 : 16);
           break;
@@ -1244,6 +1248,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (flicker) lamp *= 0.62;
     if (hasFlame) lamp = Math.max(lamp, 112 + p.lampLevel * 18 + (activeWeapon(p).lampBonus || 0));
     if (nightvision) lamp = Math.max(lamp, 280);
+    if (p.weaponMods?.[p.weapons[p.activeSlot]]==='hollow') lamp *= .82;
+    if(p.pourId==='black_bile'&&floor.depth===1)lamp*=.80;
     if (!reducedMotion.matches) lamp += Math.sin(time * 13) * 2.5;
     glow(playerX, playerY, lamp);
     if(floor.crownStairs&&isWearingLegendaryCrown(p))glow(floor.crownStairs.x,floor.crownStairs.y,60,.75);

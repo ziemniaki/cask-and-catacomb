@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=32';
+import { WEAPONS } from './content.js?v=33';
 
 export const ACHIEVEMENTS = [
   {
@@ -497,6 +497,9 @@ export const ACHIEVEMENTS = [
   { id: 'jordan_bowling', title: 'Creased', tier: 'odd', pts: 350, desc: 'Dropped two foes in a single Jordan dash.' },
   { id: 'tung_swarm', title: 'TUNG TUNG TUNG', tier: 'odd', pts: 350, desc: 'Three frantic logs running at once. Absolute carpentry chaos.' },
   { id: 'osha_violation', title: 'OSHA Violation', tier: 'odd', pts: 450, desc: 'A Legendary Tung bonked a Warden or Boss into retirement.' },
+  {id:'bottoms_up',title:'Hair of the Basement',tier:'odd',pts:200,desc:"Drank the Barkeep's suspicious House Pour without asking what was in it."},
+  {id:'rat_catcher',title:'Gold-Toothed Vermin',tier:'odd',pts:350,desc:'Ran down a panicked Gilded Cellar Rat before it vanished into the floorboards.'},
+  {id:'tab_settled',title:'Cold Revenge, Warm Ale',tier:'odd',pts:300,desc:'Returned to your own chalk outline and drank off the Unpaid Tab.'},
   { id: 'card_counter', title: 'Card Counter', tier: 'odd', pts: 350, desc: 'Dodged three hits in a row with the Clover Bow without getting scratched.' },
   { id: 'house_always_wins', title: 'House Always Wins', tier: 'odd', pts: 500, desc: 'Cleared Floor -10 in Nightmare mode wearing the Clover Bow.' },
   { id: 'invader_slain', title: 'Go Back To Your Own Basement', tier: 'odd', pts: 600, desc: 'Banished a Dark Spirit and pocketed their lunch money.' },
@@ -572,6 +575,9 @@ export function recordAchievementEvent(game, event, data = {}) {
       if((e.isFloorBoss||e.isGravelord||e.type==='lich'||e.sovereignGuard)&&p.hp===1)unlock('one_hp_feat');
       break;
     }
+    case 'housePour':unlock('bottoms_up');break;
+    case 'goldRatSlain':unlock('rat_catcher');break;
+    case 'tabSettled':unlock('tab_settled');break;
     case 'gambleSave': if ((data.streak || 0) >= 3) unlock('card_counter'); break;
     case 'floorClear':
       if((game.curFloor?.depth||0)<1||f.floorClearedRewarded)return;

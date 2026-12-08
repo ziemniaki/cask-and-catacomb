@@ -1,13 +1,13 @@
-import { pickInvaderProfile } from './invaders.js?v=3';
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=6';
-import { recordAchievementEvent } from './achievements.js?v=32';
-import { SFX } from './audio.js?v=31';
-import { MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=32';
+import { pickInvaderProfile } from './invaders.js?v=4';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=7';
+import { recordAchievementEvent } from './achievements.js?v=33';
+import { SFX } from './audio.js?v=32';
+import { MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=33';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=90';
+} from './world.js?v=91';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -96,7 +96,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function damagePlayer(amount, source = null, backfire = false, cause = 'other') {
     const p = game.player;
     if (game.mode !== 'play' || (!backfire && (p.invuln > 0 || p.dashTime > 0 || protectedOnArrival()))) return false;
-    if (amount <= 0 || p.buff?.id === 'phase' || (p.headgear === 'clover' && p.invuln > 0)) return false;
+    if (amount <= 0 || p.buff?.id === 'phase' || ((p.headgear === 'clover' || p.hangoverShield) && p.invuln > 0)) return false;
+    if (p.hangoverShield && !source?.bypassGamble && !(p.invuln > 0)) {
+      p.hangoverShield=false;p.invuln=Math.max(p.invuln||0,.75);SFX.pourSip();
+      particles(p.x,p.y,'#e27aff',10,95);floatText(p.x,p.y-18,'HIC! SAVED!','#f08cff');refreshHud();return false;
+    }
     const gambleEligible = p.headgear === 'clover' && !source?.bypassGamble;
     if (gambleEligible) {
       if (p.gambleSafe) {
@@ -150,6 +154,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     particles(x, y, '#ffe375', 5, 70);
   }
 
+  function sprayGold(x,y,total){
+    const count=8;
+    for(let n=0;n<count;n++)game.curFloor.pickups.push({kind:n%3?'coin':'gem',val:Math.floor(total/count)+(n<total%count?1:0),x,y,vx:rand(-70,70),vy:rand(-70,70),bob:0});
+  }
   function breakProp(prop, source = null, angle = null) {
     if (prop.hp <= 0) return;
     if(prop.sovereignChest&&game.curFloor.enemies.some(e=>e.sovereignGuard&&e.hp>0)) {
@@ -174,6 +182,17 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const chest = prop.type === 'chest';
     if(chest)recordAchievementEvent(game, 'chestOpen');
     particles(x, y, chest ? '#ffd452' : '#9c6234', 12, 95);
+    if(prop.twitching){
+      SFX.caskJolt();game.shake=Math.max(game.shake||0,5);
+      if(Math.random()<.5){particles(x,y,'#ffd452',16,100);sprayGold(x,y,60+f.depth*20);
+        f.pickups.push({kind:'vial',bonusId:MAGIC_BONUSES[randInt(0,MAGIC_BONUSES.length-1)].id,x,y,bob:0});
+        spawnLootAt(f.pickups,x,y,f.depth,game.player,true,{prefixMult:2});floatText(x,y-18,'JACKPOT CASK!','#ffd452');
+      }else{particles(x,y,'#ff5964',12,100);floatText(x,y-18,'IT BIT BACK!','#ff5964');
+        const imp=makeEnemy('zombie',{x,y},f.depth);Object.assign(imp,{name:'Cask Imp',isCaskImp:true,isInitial:false,isFloorBoss:false,hp:Math.max(6,5+f.depth*2),maxHp:Math.max(6,5+f.depth*2),spd:112,hurtFlash:.15});f.enemies.push(imp);}
+      return;
+    }
+    if(!chest&&prop.type==='barrel'&&(game.player.barrelRotCharges||0)>0){game.player.barrelRotCharges--;
+      spawnLootAt(f.pickups,x,y,Math.max(1,f.depth),game.player);floatText(x,y-16,'ROT DOUBLE!','#c86bff');}
     if (f.depth>=11) {
       if(prop.sovereignChest) {
         if(canSpawnCrownJewel(game)) f.pickups.push({kind:'crownJewel',x,y,bob:0});
@@ -239,6 +258,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function enemySlain(enemy, cause = 'other', weaponId = null) {
     const f = game.curFloor;
     const p = game.player;
+    const killGoldMult=weaponId&&['weapon','spectralCud','ghostraffeGulp'].includes(cause)?getWeaponStats(p,weaponId).greedyGold||1:1;
     recordAchievementEvent(game, 'enemyKill', {enemy, cause, weaponId});
     if (p.grabbedBy === enemy) {
       recordAchievementEvent(game, 'bearhugEscape');
@@ -247,10 +267,17 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       floatText(p.x, p.y - 18, 'FREED!', '#59ff88');
     }
     game.kills++;
+    if(enemy.isGoldRat||enemy.isCaskImp){
+      const pos=invaderLootSpot(f,enemy.x,enemy.y);
+      if(enemy.isGoldRat){particles(pos.x,pos.y,'#ffd452',18,120);SFX.victory();sprayGold(pos.x,pos.y,Math.round((120+f.depth*35)*killGoldMult));
+        spawnLootAt(f.pickups,pos.x,pos.y,f.depth,p,true,{prefixMult:2});floatText(pos.x,pos.y-18,'GOLD RAT!','#ffd452');recordAchievementEvent(game,'goldRatSlain');
+      }else{const wid=pickWeightedWeapon(f.depth);f.pickups.push({kind:'weapon',weaponId:wid,mod:rollWeaponMod(wid,0,100,0),x:pos.x,y:pos.y,bob:0});floatText(pos.x,pos.y-18,'TAINTED STEEL!','#c86bff');}
+      checkClearance();refreshHud();return;
+    }
     if (enemy.isInvader) {
       game.invasionDefeated = true;
       const position = invaderLootSpot(f, enemy.x, enemy.y);
-      const total = 400 + f.depth * 60 + (enemy.stolenCoins || 0);
+      const total = Math.round((400 + f.depth * 60 + (enemy.stolenCoins || 0))*killGoldMult);
       const count = 12;
       for (let i = 0; i < count; i++) {
         const val = Math.floor(total / count) + (i < total % count ? 1 : 0);
@@ -302,7 +329,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const position = collidesWorld(f, enemy.x, enemy.y, 4) ? nearestWalkablePoint(f, enemy) : enemy;
     const { x, y } = position;
     const multiplier = p.buff?.id === 'eclipse' ? 2 : 1;
-    const total = (enemy.coins + enemy.stolenCoins) * multiplier;
+    const total = Math.round((enemy.coins + enemy.stolenCoins) * multiplier * killGoldMult);
     const count = clamp(Math.ceil(total / 8), 2, 7);
     for (let i = 0; i < count; i++) {
       const val = Math.floor(total / count) + (i < total % count ? 1 : 0);
@@ -366,7 +393,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     // Flat Jewel power is applied once at impact for every player attack, including vines and AOEs.
     const jewelBonus=playerAttack?Math.min(MAX_CROWN_JEWELS,game.player?.crownJewels||0):0;
     const soulBonus = playerAttack && game.invaderSoul ? 1.5 : 0;
-    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus) * 10) / 10);
+    const spiceBonus=playerAttack?((game.player.grudgeTimer||0)>0?2:0)+(game.player.pourId==='rage'&&game.curFloor.depth===1?2:0):0;
+    if(playerAttack&&game.player.pourId==='rage'&&game.curFloor.depth===1){kx*=2.2;ky*=2.2;}
+    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus) * 10) / 10);
     enemy.hp -= damage;
     if (!isDot) enemy.hurtFlash = 0.14;
     if (burn > 0) { enemy.burnT = Math.max(enemy.burnT, burn); enemy.burnWeaponId = weaponId; }
@@ -1060,6 +1089,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const angle = aimAngle(aimRange, w.type === 'melee', !!w.phasing);
     p.fx = Math.cos(angle);
     p.fy = Math.sin(angle);
+    if (w.mod==='violent' && !p.grabbedBy) {moveWithCollision(game.curFloor,p,-Math.cos(angle)*w.recoil*.06,-Math.sin(angle)*w.recoil*.06,6.2,true);game.shake=Math.max(game.shake||0,3);}
     if (w.vine) {
       launchGrassVine(w, chance, multiplier, jackpot);
       return;
@@ -1078,15 +1108,15 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         const spread = (shot - (shots - 1) / 2) * (w.spread || 0);
         firePlayerShot(angle + spread, w.speed, {
           kind: w.projectile, dmg: damage, critical, pierce: w.pierce,
-          bounces: w.bounces, slow: w.slow, color: w.color, life: 1.4
+          bounces: w.bounces, slow: w.slow, color: w.color, life: 1.4 * (w.mod==='rabid'?.85:1)
         });
       }
     } else if (w.id === 'colt') {
       p.coltAmmo--;
       SFX.colt();
       game.shake = Math.max(game.shake, 3.2);
-      firePlayerShot(angle + rand(-0.06, 0.06), w.speed, { kind: 'bullet', dmg: damage, critical, pierce: w.pierce || 1, bounces: 0, color: '#ffe073', life: 0.9 });
-      if (!p.grabbedBy) moveWithCollision(game.curFloor, p, -p.fx * w.recoil, -p.fy * w.recoil, 6.2, true);
+      firePlayerShot(angle + rand(-0.06, 0.06), w.speed, { kind: 'bullet', dmg: damage, critical, pierce: w.pierce || 1, bounces: 0, color: '#ffe073', life: 0.9 * (w.mod==='rabid'?.85:1) });
+      if (w.mod!=='violent' && !p.grabbedBy) moveWithCollision(game.curFloor, p, -p.fx * w.recoil, -p.fy * w.recoil, 6.2, true);
       particles(p.x + p.fx * 12, p.y + p.fy * 12, w.color, 7, 90);
       if (Math.random() < (w.sparkChance || 0.25)) {
         firePlayerShot(angle + rand(-1.3, 1.3), 280, { kind: 'spark', dmg: 2.5 * multiplier * (jackpot ? 2 : 1), critical: jackpot, pierce: 1, bounces: 2, color: '#ff9640', life: 0.65 });
@@ -1540,10 +1570,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function chaseEnemy(e, dt) {
     const f = game.curFloor;
-    const p = findAggroTarget(e);
+    const p = e.isGoldRat ? game.player : findAggroTarget(e);
     const isTung = p !== game.player;
     const d = dist(e.x, e.y, p.x, p.y);
-    if (d > TILE * 13 && e.state === 'idle') return;
+    if (d > TILE * 13 && e.state === 'idle' && !(e.isGoldRat&&e.hp<e.maxHp)) return;
     const angle = angleTo(e, p);
     const radius = enemyRadius(e);
     const rollerImmune = isRollerProtected(p);
@@ -1556,6 +1586,13 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     let followRoute = route;
 
     switch (e.ai) {
+      case 'goldrat':
+        if(!e.alert){speed=0;if(visible&&d<120||e.hp<e.maxHp){e.alert=true;e.state='flee';SFX.ratSqueak();floatText(e.x,e.y-14,'SQUEAK!','#ffe073');}}
+        if(e.alert){speed=e.spd;heading=angle+Math.PI;followRoute=false;
+          if((e.stuckT||0)>.2)heading+=Math.sin(e.animT*3)>0?1.1:-1.1;
+          e.trailCd=(e.trailCd??.55)-dt;if(e.trailCd<=0){e.trailCd=.6;f.pickups.push({kind:'coin',val:5,x:e.x,y:e.y,bob:0});}
+          e.escapeT=(e.escapeT??5.5)-dt;if(e.escapeT<=0){particles(e.x,e.y,'#ffd452',8,60);floatText(e.x,e.y-14,'ESCAPED!','#c9b88a');e.escaped=true;return;}}
+        break;
       case 'invader': {
         e.swingAnim = Math.max(0, (e.swingAnim || 0) - dt);
         e.dashCd = Math.max(0, (e.dashCd || 0) - dt);
@@ -1985,6 +2022,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         e.vy = Math.sin(heading) * speed;
         hit = moveWithCollision(f, e, e.vx * dt, e.vy * dt, radius, !FLYING_ENEMIES.has(e.type));
       }
+      if(e.isGoldRat)e.stuckT=hit?(e.stuckT||0)+dt:0;
       if (hit && !FLYING_ENEMIES.has(e.type)) {
         let crate=null;
         const props=f.props;
@@ -2004,6 +2042,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
     }
 
+    if(e.isGoldRat)return;
     if(isTung){
       if(e.state!=='stunned'&&e.state!=='materializing'&&p.hp>0&&p.hurtFlash<=0&&e.atkCd<=0&&
          dist(e.x,e.y,p.x,p.y)<e.size*.45+7&&hasLineOfSight(f,e.x,e.y,p.x,p.y)){
@@ -2107,6 +2146,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (e.freezeT > 0 || landingProtected) continue;
       chaseEnemy(e, dt);
       if (game.mode !== 'play') return;
+      if(e.escaped){f.enemies.splice(i,1);continue;}
       if (e.grabbing) continue;
       for (let j = 0; j < i; j++) {
         const other = f.enemies[j];

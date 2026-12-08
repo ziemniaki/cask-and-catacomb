@@ -1,8 +1,8 @@
-import { spriteIcon } from './item-icons.js?v=86';
-import { attackBlocked, dashRestricted } from './combat.js?v=97';
+import { spriteIcon } from './item-icons.js?v=87';
+import { attackBlocked, dashRestricted } from './combat.js?v=98';
 import {
-  WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=32';
+  WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
+} from './content.js?v=33';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -28,6 +28,7 @@ function updateGearSlot(element, slot, item, level) {
     number.setAttribute('aria-hidden', 'true');
     element.append(number);
   }
+  if(item?.mod&&WEAPON_MODS[item.mod]){const pip=document.createElement('span');pip.style.cssText='position:absolute;width:3px;height:3px;right:2px;top:2px;background:'+WEAPON_MODS[item.mod].color;element.append(pip);}
   element.setAttribute('data-item', name);
 }
 
@@ -80,7 +81,8 @@ export function bindHud(game, ui) {
       ui.jewelPill.title = label;
       ui.jewelPill.setAttribute('aria-label', label);
     }
-    const reserve = WEAPONS[player.weapons[1 - player.activeSlot]];
+    const reserveId=player.weapons[1-player.activeSlot],baseReserve=WEAPONS[reserveId];
+    const reserve=baseReserve?{...baseReserve,name:weaponDisplayName(reserveId,player.weaponMods?.[reserveId]),mod:player.weaponMods?.[reserveId]}:null;
     showCarriedItem(ui.reserveWeapon, 'Reserve weapon', reserve, reserve && itemLevel(player, reserve.id));
     showCarriedItem(ui.reliquarySlot, 'Relic', game.escapeMode && reliquary);
     const quest = game.scrollQuest;

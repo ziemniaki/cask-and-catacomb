@@ -1,24 +1,25 @@
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=3';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=32';
-import { createAchievementUI } from './ui.js?v=34';
-import { bindHud } from './hud.js?v=104';
+import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=4';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=33';
+import { createAchievementUI } from './ui.js?v=35';
+import { bindHud } from './hud.js?v=105';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
-import { runFate } from './fate.js?v=84';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=106';
-import { SFX } from './audio.js?v=31';
-import { createCombat } from './combat.js?v=97';
+import { runFate } from './fate.js?v=85';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=107';
+import { SFX } from './audio.js?v=32';
+import { createCombat } from './combat.js?v=98';
 import {
-  WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
+  HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=32';
+} from './content.js?v=33';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=98';
-import { buildAllSprites } from './sprites.js?v=30';
+import { createRenderer } from './render.js?v=99';
+import { buildAllSprites } from './sprites.js?v=31';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=90';
+} from './world.js?v=91';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -240,7 +241,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -340,8 +341,9 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   p.glitchTimer = 0;
   p.poisonGroundT = 0;
   game.maxDepth = Math.max(game.maxDepth, depth);
-  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null);
+  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab});
   const f = game.curFloor = game.floors[depth];
+
   updateDungeonClock();
   (game.tungs ||= []).length = 0;
   for (const group of ['projectiles', 'puddles', 'hexes', 'iceBursts', 'vines', 'explosions', 'slashes', 'beams', 'spawners', 'particles', 'floatingTexts', 'horrorEyes']) {
@@ -405,6 +407,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
     announceLocation('FLOOR -' + depth, 'Clear ' + f.initialFoes + ' defenders to unlock the stairs down.');
   }
   refreshHud();
+  if(f.pickups.some(i=>i.kind==='unpaidTab'))floatText(p.x,p.y-22,'You died here last time.','#c9b0ba');
   updatePrompt();
 }
 
@@ -416,6 +419,7 @@ let resultPress = null;
 
 function finishRun(victory, killer, viaRoyalPortal = false) {
   if (game.mode !== 'play') return;
+  if(!victory&&game.curFloor.depth>=1&&game.curFloor.depth<=FINAL_DEPTH){const p=game.player,wid=p.weapons[p.activeSlot]||p.weapons[0]||'sword';saveUnpaidTab(p.ultra?'ultra':'normal',{depth:game.curFloor.depth,coins:game.coins,weaponId:wid,weaponMod:p.weaponMods?.[wid]||null,killer:runFate(false,killer)});}
   game.mode = victory ? 'victory' : 'gameover';
   updateDungeonClock();
   game.paused = false;
@@ -507,6 +511,7 @@ function startNewRun() {
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
     coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, floors: [], player: createPlayer()
   });
+  game.unpaidTab=loadUnpaidTab(game.player.ultra?'ultra':'normal');
   elapsedMs = 0;
   activeSince = null;
   game.shadyOffer = false;
@@ -539,7 +544,8 @@ function pickupPrompt(pickup, player) {
   if (pickup.kind === 'lamp') return nextTier('BRASS LAMP', player.lampLevel);
   if (pickup.kind === 'crown') return nextTier('CROWN', player.crownLevel, 'Claim', CROWN_SALVAGE_GOLD);
   if (pickup.kind === 'weapon') {
-    const { id, name } = WEAPONS[pickup.weaponId];
+    const { id } = WEAPONS[pickup.weaponId];
+    const name=weaponDisplayName(id,player.weaponMods?.[id]||pickup.mod);
     const level = itemLevel(player, id);
     return player.weapons.includes(id) ? nextTier(name, level) : 'Equip ' + tierName(name, level);
   }
@@ -582,6 +588,7 @@ function findInteraction() {
   }
   consider('whiteboard', f.whiteboard, 29, 'High scores', 'scores');
   if (game.maxDepth === 0 && !p.ultra) consider('shady', f.shady, 32, 'Speak with Shady Fella in a Trench Coat', 'talk');
+  if(f.housePour&&!f.housePour.drunk)consider('housePour',f.housePour,34,'Drink the House Pour','drink');
   consider('barkeep', f.barkeep, 38, 'Talk to the barkeep', 'talk');
   if (f.merchant) {
     const { sold, offer } = f.merchant;
@@ -679,7 +686,7 @@ function upgradeOwnedItem(p, id, def, f, index) {
   recordAchievementEvent(game, 'upgrade', {id});
   syncMaxHp(p);
   if (id === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
-  const upgradedName = tierName(def.name, next);
+  const upgradedName = tierName(WEAPONS[id]?weaponDisplayName(id,p.weaponMods?.[id]):def.name, next);
   const color = tierColor(next) || '#ffd859';
   SFX.unlock();
   spawnParticles(p.x, p.y, color, 16, 100);
@@ -692,7 +699,9 @@ function usePickup(pickup) {
   const index = f.pickups.indexOf(pickup);
   if (index < 0) return;
   if (pickup.kind === 'weapon') {
-    const w = WEAPONS[pickup.weaponId];
+    const w = {...WEAPONS[pickup.weaponId], name:weaponDisplayName(pickup.weaponId,pickup.mod)};
+    p.weaponMods ||= {};
+    if(WEAPON_MODS[pickup.mod]&&(!p.weapons.includes(w.id)||!p.weaponMods[w.id]))p.weaponMods[w.id]=pickup.mod;
     if (p.weapons.includes(pickup.weaponId)) {
       upgradeOwnedItem(p, pickup.weaponId, w, f, index);
     } else {
@@ -704,6 +713,7 @@ function usePickup(pickup) {
         const previous = p.weapons[p.activeSlot];
         p.weapons[p.activeSlot] = pickup.weaponId;
         pickup.weaponId = previous;
+        pickup.mod=p.weaponMods[previous]||null;
         if (previous === 'flame') p.heat = 0;
         if (previous === 'laser') p.instability = 0;
         if (previous === 'ghostraffe') p.ghostCud = 0;
@@ -716,7 +726,7 @@ function usePickup(pickup) {
       SFX.pickup();
       recordAchievementEvent(game, 'equip', {kind:'weapon'});
       const lvl = itemLevel(p, w.id);
-      toast('EQUIPPED: ' + tierName(w.name, lvl), w.desc);
+      toast('EQUIPPED: ' + tierName(weaponDisplayName(w.id,p.weaponMods[w.id]), lvl), w.desc);
     }
   } else if (wearableSlots[pickup.kind]) {
     const { items, pickupKey, playerKey } = wearableSlots[pickup.kind];
@@ -802,7 +812,18 @@ function interact() {
   if (!interaction) return;
   const f = game.curFloor, p = game.player;
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
-  if (interaction.type === 'down') {
+  if(interaction.type==='housePour'){
+    const pour=pick(HOUSE_POURS);f.housePour.drunk=true;p.pourId=pour.id;p.weaponMods ||= {};
+    SFX.pourSip();spawnParticles(p.x,p.y,'#b832e6',14,95);
+    if(pour.id==='rotgut'){const wid=pick(Object.keys(WEAPONS).filter(id=>id!=='sword'&&(WEAPONS[id].minFloor||1)<=1));p.weapons[0]=wid;p.activeSlot=0;
+      if(Math.random()<.35)p.weaponMods[wid]=rollWeaponMod(wid,0,100,0);floatText(p.x,p.y-20,weaponDisplayName(wid,p.weaponMods[wid]),'#c86bff');}
+    if(pour.id==='hair_dog')p.hangoverShield=true;
+    if(pour.id==='worm'){const hat=Math.random()<.5;f.pickups.push(hat?{kind:'gear',gearId:pick(Object.keys(HEADGEAR)),x:p.x+14,y:p.y,bob:0}:{kind:'shoes',shoeId:pick(Object.keys(SHOES)),x:p.x+14,y:p.y,bob:0});}
+    if(pour.id==='blood_debt')game.coins+=250;
+    if(pour.id==='barrel_rot')p.barrelRotCharges=4;
+    if(pour.id==='dead_measure')p.weaponMods[p.weapons[0]]=pick(Object.keys(WEAPON_MODS));
+    toast('HOUSE POUR: '+pour.name,pour.line);recordAchievementEvent(game,'housePour');refreshHud();updatePrompt();
+  } else if (interaction.type === 'down') {
     if (!interaction.available) {
       SFX.hit();
       toast('GRATE LOCKED!', 'Defeat ' + f.initialFoes + ' remaining defenders to descend.');
@@ -982,6 +1003,7 @@ function updatePlayer(dt) {
       if (game.mode !== 'play') return;
     }
   }
+  if(p.grudgeTimer>0){p.grudgeTimer=Math.max(0,p.grudgeTimer-dt);p.grudgeEmberT=(p.grudgeEmberT||0)-dt;if(p.grudgeEmberT<=0){p.grudgeEmberT=.18;spawnParticles(p.x,p.y,'#d9223a',1,12);}}
   p.swingAnim = Math.max(0, p.swingAnim - dt);
   if (p.gambleCritTimer > 0) p.gambleCritTimer = Math.max(0, p.gambleCritTimer - dt);
   p.crownShowTimer = Math.max(0, p.crownShowTimer - dt);
@@ -1062,6 +1084,7 @@ function updatePlayer(dt) {
     if (jStats) speed *= jStats.moveMult;
     if (rStats) speed *= rStats.moveMult * (p.rollerBoostT > 0 ? 1 + rStats.bounceBoost : 1);
     if (game.invaderSoul) speed *= 1.12;
+    if(p.grudgeTimer>0)speed*=1.16;
     const activeWpn = activeWeapon(p);
     if (activeWpn.moveBonus) speed *= activeWpn.moveBonus;
     if (p.buff?.id === 'fast') speed *= 1.55;
@@ -1250,6 +1273,15 @@ function updatePickups(dt) {
       }
       continue;
     }
+    if(item.kind==='unpaidTab'){
+      if(d<18&&hasLineOfSight(f,p.x,p.y,item.x,item.y)){
+        f.pickups.splice(i,1);game.unpaidTab=null;clearUnpaidTab(p.ultra?'ultra':'normal');
+        const reclaimed=Math.max(30,Math.min(400,Math.round((item.coins||0)*.25)));game.coins+=reclaimed;p.grudgeTimer=14;
+        SFX.grudgeClaim();spawnParticles(p.x,p.y,'#d9223a',18,120);spawnParticles(p.x,p.y,'#ffd452',10,90);floatText(p.x,p.y-20,'TAB SETTLED! +'+reclaimed+'g','#ff5964');
+        const steel=Math.random()<.30;if(steel)f.pickups.push({kind:'weapon',weaponId:WEAPONS[item.weaponId]?item.weaponId:'sword',mod:item.weaponMod||null,x:p.x+10,y:p.y,bob:0});
+        toast('UNPAID TAB SETTLED','+'+reclaimed+'g & 14s BLOOD GRUDGE (+2 Atk, +16% Spd).'+(steel?' Took back your steel.':''));recordAchievementEvent(game,'tabSettled');refreshHud();
+      }continue;
+    }
     if (item.kind === 'soul') {
       if (d < 16 && hasLineOfSight(f, p.x, p.y, item.x, item.y)) {
         game.invaderSoul = { name: item.soulName, rank: item.soulRank };
@@ -1281,7 +1313,7 @@ function updatePickups(dt) {
     if (yoink ? d >= 16 : d >= magnet || !hasLineOfSight(f, p.x, p.y, item.x, item.y)) continue;
     if (item.kind === 'coin' || item.kind === 'gem' || item.kind === 'diamond') {
       if (d < (yoink ? 16 : 13)) {
-        const gained = item.kind === 'diamond' ? item.val : Math.max(1, Math.round(item.val * goldMultiplier(p)));
+        const gained = item.kind === 'diamond' ? item.val : Math.max(1, Math.round(item.val * goldMultiplier(p,f.depth)));
         game.coins += gained;
         if (item.kind === 'diamond') {
           if (item.sprite === 'item_diamond') {
@@ -1404,6 +1436,7 @@ function answerShady(accept) {
   setPaused(false);
   if (accept) {
     game.player.ultra = true;
+    game.unpaidTab=loadUnpaidTab('ultra');
     syncMaxHp(game.player);
     game.curFloor.pickups = game.curFloor.pickups.filter(item => item.kind !== 'heart');
     refreshHud();

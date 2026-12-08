@@ -1,10 +1,12 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { defineSprites } from './sprite-art.js?v=4';
+import { defineSprites } from './sprite-art.js?v=5';
 
 export function getEnemySprite(enemy) {
   let sprite = enemy.sprite;
   if (enemy.type === 'bat') {
     sprite = Math.floor(enemy.animT * 8) % 2 ? 'en_bat1' : 'en_bat0';
+  } else if (enemy.type === 'goldrat') {
+    sprite=Math.floor((enemy.animT||0)*12)%2?'en_goldrat1':'en_goldrat0';
   } else if (enemy.type === 'invader') {
     sprite = Math.floor(enemy.walkAnim || enemy.animT * 6) % 2 ? 'en_invader1' : 'en_invader0';
   } else if (enemy.type === 'vampire') {
@@ -50,7 +52,7 @@ defineSprites((id, palette, rows, height = rows.length, width = rows[0].length) 
   masks.set(id, {width, height, spans, sizes: new Map()});
 });
 
-const fixedSkins = new Set(['invader', 'vampire', 'knight', 'gravelord', 'glArbalist', 'glSludge', 'glTickDrone']);
+const fixedSkins = new Set(['goldrat', 'invader', 'vampire', 'knight', 'gravelord', 'glArbalist', 'glSludge', 'glTickDrone']);
 
 export function usesWardenSkin(enemy) {
   return enemy.isInitial && enemy.wardenBuffs?.length && !fixedSkins.has(enemy.type);

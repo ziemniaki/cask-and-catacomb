@@ -1,5 +1,6 @@
 // The killing attack takes precedence over the creature's contact attack.
 const contact = {
+  goldrat: 'Outwitted',
   invader: 'Vanquished',
   thief: 'Ambushed', bat: 'Bitten', zombie: 'Clawed', skeleton: 'Battered',
   sludge: 'Engulfed', wolf: 'Savaged', mummy: 'Cursed', knight: 'Struck down',

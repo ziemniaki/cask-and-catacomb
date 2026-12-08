@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon } from './content.js?v=32';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=33';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -77,6 +77,7 @@ export function createTavernFloor() {
       { type: 'barrel', ...center(2, 9), hp: 1 },
       { type: 'barrel', ...center(14, 9), hp: 1 }
     ],
+    housePour: { x: 6.8*TILE, y: 5*TILE+1, drawY: 4.7*TILE, drunk: false },
     pickups: [],
     enemies: [],
     barkeep: { x: 4.5 * TILE, y: 3.0 * TILE, rumor: pick(BARKEEP_RUMORS) },
@@ -94,7 +95,7 @@ export function createTavernFloor() {
   };
 }
 
-export function generateDungeonFloor(depth, player = null, scrollTargetFloor = null, snailTargetFloor = null, gravelordTargetFloor = null, invasionTargetFloor = null) {
+export function generateDungeonFloor(depth, player = null, scrollTargetFloor = null, snailTargetFloor = null, gravelordTargetFloor = null, invasionTargetFloor = null, options = null) {
   const cfg = CROWN_VAULT_FLOORS[depth];
   const w = 34 + Math.min(8, depth);
   const h = 26 + Math.min(6, depth);
@@ -342,6 +343,26 @@ export function generateDungeonFloor(depth, player = null, scrollTargetFloor = n
     const room = pick(rooms.slice(1));
     floor.invasionTrigger = { roomIndex: rooms.indexOf(room), x: (room.cx + 0.5) * TILE, y: (room.cy + 0.5) * TILE, room, triggered: false };
   }
+  if (rooms.length > 1) {
+    const sites = spawnTiles.filter(pt => rooms.slice(1).some(r => pt.x/TILE>r.x && pt.x/TILE<r.x+r.w-1 && pt.y/TILE>r.y && pt.y/TILE<r.y+r.h-1) &&
+      grid[Math.floor(pt.y/TILE)][Math.floor(pt.x/TILE)]===T.FLOOR && !props.some(pr=>pr.hp>0&&dist(pr.x,pr.y,pt.x,pt.y)<18) &&
+      !enemies.some(e=>e.hp>0&&dist(e.x,e.y,pt.x,pt.y)<20) && !pickups.some(pr=>dist(pr.x,pr.y,pt.x,pt.y)<18));
+    const site=()=>sites.length?sites.splice(randInt(0,sites.length-1),1)[0]:null;
+    if(depth===1 && player?.pourId==='blood_debt') {
+      for(let n=0;n<2;n++){const pos=site();if(pos){enemies.push(makeEnemy('zombie',pos,depth,true));floor.initialFoes++;}}
+      const pos=site();if(pos)props.push({type:'chest',...pos,hp:1});
+    }
+    if(depth>=1&&depth<=4&&Math.random()<.45){
+      const cask=Math.random()<.5;
+      if(cask){
+        const barrels=props.filter(pr=>pr.type==='barrel'&&rooms.slice(1).some(r=>pr.x/TILE>r.x&&pr.x/TILE<r.x+r.w&&pr.y/TILE>r.y&&pr.y/TILE<r.y+r.h));
+        const barrel=barrels.length?pick(barrels):null,pos=barrel?null:site();
+        if(barrel){barrel.twitching=true;barrel.sprite='prop_twitch';}else if(pos)props.push({type:'barrel',...pos,hp:1,twitching:true,sprite:'prop_twitch'});
+      }else{const pos=site();if(pos){const rat=makeEnemy('goldrat',pos,depth);Object.assign(rat,{hp:6+depth*2,maxHp:6+depth*2,escapeT:5.5,alert:false,trailCd:.55});enemies.push(rat);}}
+    }
+    const tab=options?.unpaidTab;
+    if(tab&&tab.depth===depth){const pos=site();if(pos)pickups.push({kind:'unpaidTab',...pos,coins:tab.coins,weaponId:tab.weaponId,weaponMod:tab.weaponMod||null,killer:tab.killer||'',bob:0});}
+  }
   return floor;
 }
 
@@ -385,7 +406,7 @@ export function makeEnemy(type, { x, y }, depth, isInitial = false, isMini = fal
   return {
     type, name, sprite: def.sprite, ai: def.ai,
     x, y, vx: 0, vy: 0, hp, maxHp: hp, spd, dmg, coins, size,
-    specialOnly: Boolean(def.specialOnly), isInvader: Boolean(def.isInvader), isGravelord: Boolean(def.isGravelord), knockResist: def.knockResist || 0,
+    specialOnly: Boolean(def.specialOnly), isInvader: Boolean(def.isInvader), isGoldRat: Boolean(def.isGoldRat), isGravelord: Boolean(def.isGravelord), knockResist: def.knockResist || 0,
     poisonCd: 2.0, summonCd: 4.0, laserCd: 3.2, laser: null,
     isMini, isInitial, isFloorBoss: Boolean(isFloorBoss && isInitial && !isMini), wardenBuffs,
     facing: 1, state: 'idle', stateT: rand(0.4, 1.4), atkCd: rand(0.5, 1.3),
@@ -396,7 +417,7 @@ export function makeEnemy(type, { x, y }, depth, isInitial = false, isMini = fal
   };
 }
 
-export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment = false) {
+export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment = false, opts = null) {
   if (!player || typeof player !== 'object') player = null;
   if (CROWN_VAULT_FLOORS[depth]) return spawnVaultLootAt(pickups, x, y, depth, player);
   const luck = player ? playerLuck(player) : 0;
@@ -445,6 +466,7 @@ export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment 
   else if (catRoll < 0.90) dropped = { kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position };
   else if (!player || (player.lampLevel || 1) < MAX_ITEM_LEVEL) dropped = { kind: 'lamp', ...position };
   else dropped = { kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position };
+  if(dropped.kind==='weapon')dropped.mod=rollWeaponMod(dropped.weaponId,luck,opts?.prefixMult||1);
   pickups.push(dropped);
   return dropped;
 }

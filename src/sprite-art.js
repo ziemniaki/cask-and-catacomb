@@ -62,6 +62,25 @@ export function defineSprites(sprite) {
     '.....o..o.....', '..............'
   ]);
 
+  sprite('item_pour', {o:'#120a14',g:'#c7d4e0',s:'#7c8a99',p:'#b832e6',l:'#f08cff',d:'#5e147d',w:'#ffffff',f:'#54ff9f'}, [
+    '................','......f.........','........w.......','...oooooooooo...',
+    '..ogwwwwggggso..','..ogllllllllso..','..ogwpppfpppso..','...ogppppppso...',
+    '...ogwppddpso...','...ogppdddpso...','....ogddddso....','....ogssssso....',
+    '....ogggggso....','....oooooooo....','................','................'
+  ]);
+  sprite('prop_twitch', {o:'#140c0a',w:'#784a28',l:'#a66b3c',d:'#472814',i:'#4b5563',h:'#8f9eb0',g:'#ffd452',y:'#fff7bd'}, [
+    '....oooooooo....','..oolllwwdddoo..','.ooihhhhhhhiiio.','.olwwdwwdwwdddo.',
+    'olwwdggygwwdddoo','olwwdgoygwwdddoo','oihhhhhhhhhiiiio','olwwdwwdggwdddoo',
+    'olwwdwwdgywdddoo','.olwwdwwdwwdddo.','.ooihhhhhhhiiio.','..ooddddddddoo..',
+    '....oooooooo....','................','................','................'
+  ]);
+  const goldRatPal={o:'#17100c',g:'#e8b030',l:'#fff2a6',d:'#966114',r:'#ff243c',p:'#d97e8a',w:'#ffffff'};
+  const goldRatRows=['..............','......oo......','.....opgo.....','....oolllo....','...ollwllgoo..','..oggggggrggo.','ppoggddggggppo','.poooddddddoo.','....oo...oo...','..............','..............','..............'];
+  sprite('en_goldrat',goldRatPal,goldRatRows);sprite('en_goldrat0',goldRatPal,goldRatRows);
+  sprite('en_goldrat1',goldRatPal,['..............','..............','......oo......','.....opgo.....','...ooolllo....','..ogllwllggoo.','ppogggggrggppo','..oooddddddoo.','...oo.....oo..','..............','..............','..............']);
+  sprite('prop_tab',{o:'#12080d',c:'#ded8cf',s:'#8f8780',r:'#8a1122',b:'#d9223a',w:'#9e6838',l:'#cf9557',g:'#ffd452'},[
+    '................','.....cscc.......','...cs....sc.....','..c..rrrr..c....','.c..rrbbrrr.oo..','.c.rrbrrgrrowlo.','..c.rrrrrrowwgo.','...csrrrrrooo...','.....csssc......','................','................','................'
+  ]);
   legacySprite('gear_clover', {
     o: '#120b14', e: '#2ecc5e', l: '#8aff9e', d: '#157a36',
     r: '#d9223a', p: '#ff6b81', g: '#ffd452'
