@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=4';
-import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=29';
-import { SPRITES } from './sprites.js?v=28';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=5';
+import { CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=30';
+import { SPRITES } from './sprites.js?v=29';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=87';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=88';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -710,6 +710,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
             if (Math.sin(time*8+x)>.88) rect('#ffffff',Math.floor(x+3),Math.floor(bobbedY-5),2,2);
           } else drawSprite('diamond', x, bobbedY, 16, 10);
           break;
+        case 'soul':
+          circle('#ff476840', x, y + 1, 9 + Math.sin(time * 7) * 1.5);
+          drawSprite('item_soul', x, bobbedY, 14, 14);
+          break;
         case 'scroll':
           circle('rgba(107, 232, 255, 0.32)', x, y + 1, 11 + Math.sin(time * 5) * 2);
           drawSprite('scroll_quest', x, bobbedY);
@@ -749,6 +753,13 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
           break;
       }
     }
+  }
+
+  function drawShoes(shoes) {
+    if (shoes === 'hazmat') { rect('#f5cc2e', -5, 5, 4, 3); rect('#f5cc2e', 1, 5, 4, 3); }
+    else if (shoes === 'jordans') { rect('#e62e3d', -5, 5, 4, 2); rect('#ffffff', -5, 7, 4, 1); rect('#e62e3d', 1, 5, 4, 2); rect('#ffffff', 1, 7, 4, 1); }
+    else if (shoes === 'rollers') { rect('#48f5ff', -5, 5, 4, 2); rect('#ffd84d', -5, 7, 4, 1); rect('#48f5ff', 1, 5, 4, 2); rect('#ffd84d', 1, 7, 4, 1); }
+    else if (shoes === 'nokia3310') { rect('#24344d', -5, 4, 4, 4); rect('#8fd175', -4, 5, 2, 1); rect('#24344d', 1, 4, 4, 4); rect('#8fd175', 2, 5, 2, 1); }
   }
 
   function drawActors(game, playerX, playerY) {
@@ -792,6 +803,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       // Ranged telegraphs can cross the viewport from outside it.
       if (enemy.state !== 'telegraph' && enemy.state !== 'aiming' && !inView(enemy.x, enemy.y, Math.max(42, s + 24))) continue;
       shadow(enemy.x, enemy.y + s * 0.42, s * 0.45, s * 0.2);
+      if (enemy.isInvader) circle('rgba(217, 38, 68, 0.24)', enemy.x, enemy.y + 1, 11.5 + Math.sin(time * 12) * 1.2);
       if (enemy.type === 'gravelord') circle('rgba(80,210,125,0.14)', enemy.x, enemy.y + 1, 30);
       else if (enemy.type === 'glArbalist' || enemy.type === 'glSludge' || enemy.type === 'glTickDrone') {
         circle('rgba(107,224,142,0.12)', enemy.x, enemy.y + 1, 14);
@@ -844,6 +856,16 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       } else {
         drawSprite(sprite, 0, 0, s);
       }
+      if (enemy.isInvader && !(enemy.hurtFlash > 0)) {
+        drawShoes(enemy.shoes);
+        if (HEADGEAR[enemy.headgear]) drawSprite(HEADGEAR[enemy.headgear].sprite, 0, -3);
+        if (WEAPONS[enemy.weaponId]) {
+          ctx.save(); ctx.translate(5, 1);
+          if (enemy.swingAnim > 0) ctx.rotate(0.9);
+          drawSprite(WEAPONS[enemy.weaponId].sprite, 2.5, -3.5, 13);
+          ctx.restore();
+        }
+      }
       ctx.restore();
 
       if (enemy.isFloorBoss) {
@@ -883,7 +905,13 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         rect('#ffe152', enemy.x - spin - 1.5, enemy.y - 14, 3, 3);
         rect('#ffe152', enemy.x + spin - 1.5, enemy.y - 14, 3, 3);
       }
-      if (enemy.hp < enemy.maxHp) {
+      if (enemy.isInvader) {
+        ctx.save();
+        ctx.font = '10px "VT323", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff99a8';
+        ctx.fillText(enemy.invaderName, enemy.x, enemy.y - s / 2 - 8);
+        ctx.restore();
+      }
+      if (enemy.hp < enemy.maxHp || enemy.isInvader) {
         const w = Math.max(14, s);
         rect('#1a0c12', enemy.x - w / 2, enemy.y - s / 2 - 5, w, 3);
         rect('#ff4254', enemy.x - w / 2, enemy.y - s / 2 - 5, w * clamp(enemy.hp / enemy.maxHp, 0, 1), 3);
@@ -928,10 +956,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     else if (p.invuln > 0 && (reducedMotion.matches || Math.floor(time * 24) % 2 === 0)) ctx.globalAlpha = 0.45;
     if (p.fx < -0.05) ctx.scale(-1, 1);
     drawSprite('player' + Math.floor(p.walkAnim) % 2, 0, 0);
-    if (p.shoes === 'hazmat') { rect('#f5cc2e', -5, 5, 4, 3); rect('#f5cc2e', 1, 5, 4, 3); }
-    else if (p.shoes === 'jordans') { rect('#e62e3d', -5, 5, 4, 2); rect('#ffffff', -5, 7, 4, 1); rect('#e62e3d', 1, 5, 4, 2); rect('#ffffff', 1, 7, 4, 1); }
-    else if (p.shoes === 'rollers') { rect('#48f5ff', -5, 5, 4, 2); rect('#ffd84d', -5, 7, 4, 1); rect('#48f5ff', 1, 5, 4, 2); rect('#ffd84d', 1, 7, 4, 1); }
-    else if (p.shoes === 'nokia3310') { rect('#24344d', -5, 4, 4, 4); rect('#8fd175', -4, 5, 2, 1); rect('#24344d', 1, 4, 4, 4); rect('#8fd175', 2, 5, 2, 1); }
+    drawShoes(p.shoes);
     if (p.headgear) drawSprite(HEADGEAR[p.headgear].sprite, 0, -3);
     const showCrown = p.crownLevel >= MAX_ITEM_LEVEL || p.crownShowTimer > 0;
     if (showCrown) {
@@ -1135,7 +1160,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
       if(shot.kind==='spectralCud'){rect('#54ff9f',-10,-1,5,2);ctx.drawImage(SPRITES.proj_cud,-6,-4.5,12,9);
       } else if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
-      } else if (shot.kind === 'arrow' || shot.kind === 'bolt') {
+      } else if (shot.kind === 'arrow' || shot.kind === 'bolt' || shot.kind === 'invaderShot') {
         rect(shot.color, -6, -1.5, 12, 3);
         rect('#fff', 3, -2, 3, 4);
       } else if (shot.kind === 'frost') {
@@ -1231,6 +1256,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     for (const shot of game.projectiles) glow(shot.x, shot.y, shot.kind === 'voidOrb' ? 48 : 28, shot.kind === 'voidOrb' ? 0.85 : 0.65);
     for (const item of floor.pickups) {
       if (item.kind === 'reliquary') glow(item.x, item.y, 88, 0.95);
+      else if (item.kind === 'soul') glow(item.x, item.y, 26, 0.6);
       else if (item.kind === 'snail') glow(item.x, item.y, 16, 0.45);
     }
 
@@ -1247,7 +1273,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         }
       } else if (e.type === 'glArbalist' || e.type === 'glSludge' || e.type === 'glTickDrone') {
         glow(e.x, e.y, 48, 0.80);
-      } else if (nightvision) glow(e.x, e.y, 34, 0.72);
+      } else if (e.isInvader) glow(e.x, e.y, 44, 0.72);
+      else if (nightvision) glow(e.x, e.y, 34, 0.72);
     }
 
     light.globalAlpha = 1;

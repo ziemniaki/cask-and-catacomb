@@ -1,5 +1,6 @@
 // The killing attack takes precedence over the creature's contact attack.
 const contact = {
+  invader: 'Vanquished',
   thief: 'Ambushed', bat: 'Bitten', zombie: 'Clawed', skeleton: 'Battered',
   sludge: 'Engulfed', wolf: 'Savaged', mummy: 'Cursed', knight: 'Struck down',
   bear: 'Mauled', vampire: 'Drained', warlock: 'Struck down', ogre: 'Clubbed',
@@ -10,6 +11,7 @@ const contact = {
 };
 
 const attacks = {
+  invaderShot: 'Felled', invaderSlash: 'Cut down',
   bolt: 'Pinned', bone: 'Pelted', skull: 'Frozen', homing: 'Hexed',
   voidOrb: 'Consumed', venom: 'Envenomed', acid: 'Dissolved', poison: 'Poisoned',
   hex: 'Hexed', grapple: 'Crushed', smash: 'Flattened', mine: 'Blasted'

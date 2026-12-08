@@ -1,9 +1,10 @@
+import { cacheInvaderRuns } from './invaders.js?v=1';
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=31';
+import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=32';
 import { lootLocker } from './lootlocker-config.js';
-import { fetchRunPage, submitRun } from './lootlocker.js?v=31';
-import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=29';
-import { gearIcon, spriteIcon } from './item-icons.js?v=84';
+import { fetchRunPage, submitRun } from './lootlocker.js?v=32';
+import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=30';
+import { gearIcon, spriteIcon } from './item-icons.js?v=85';
 import { compactGold, pick } from './util.js?v=27';
 
 const NAME_KEY = 'cask_catacomb_name_v1';
@@ -204,6 +205,7 @@ async function readThrough(sources, mode, needsMore, count) {
         source.lastScore = score;
         source.published.set(run.id, run);
       }
+      cacheInvaderRuns(mode, [...source.published.values()]);
       source.next = batch.next;
       source.total = batch.next === null ? source.published.size : batch.total ?? source.published.size + 1;
     }).finally(() => { source.reading = null; });

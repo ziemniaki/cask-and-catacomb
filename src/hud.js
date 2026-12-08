@@ -1,7 +1,8 @@
-import { attackBlocked, dashRestricted } from './combat.js?v=94';
+import { spriteIcon } from './item-icons.js?v=85';
+import { attackBlocked, dashRestricted } from './combat.js?v=95';
 import {
   WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=29';
+} from './content.js?v=30';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -91,6 +92,15 @@ export function bindHud(game, ui) {
     showCarriedItem(ui.effectSlot, 'Active effect', player.buff && {
       name: player.buff.name, sprite: 'effect_' + player.buff.id
     });
+    if (ui.soulSlot) {
+      const soul = game.invaderSoul;
+      ui.soulSlot.hidden = !soul;
+      const name = soul ? soul.name + "'s Soul · +1.5 Attack, +12% Move Speed" : '';
+      if (ui.soulSlot.getAttribute('data-soul') !== name && typeof document !== 'undefined') {
+        ui.soulSlot.replaceChildren(...(soul ? [spriteIcon('item_soul', name)] : []));
+        ui.soulSlot.setAttribute('data-soul', name);
+      }
+    }
     ui.buffBanner.style.display = player.buff ? 'flex' : 'none';
     if (player.buff) ui.buffName.textContent = player.buff.name;
     updateMeters();

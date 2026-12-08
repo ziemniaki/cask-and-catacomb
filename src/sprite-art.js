@@ -34,6 +34,34 @@ export function defineSprites(sprite) {
     '..oollo..oollo..', '..oooo....oooo..'
   ]);
 
+  const invaderPal = {
+    o: '#12050a', s: '#c98e89', e: '#ff243c', h: '#290e14',
+    c: '#961c2e', d: '#520d1a', b: '#42141c', g: '#d48a55', l: '#24090f'
+  };
+  const invader0Rows = [
+    '.....oooooo.....', '....ohhhhhho....', '...ohssssssho...', '...osesssseso...',
+    '...osssssssso...', '....oossssoo....', '...ooccccccoo...', '..oocccggcccoo..',
+    '..ooccccccccoo..', '...oobbbbbboo...', '...ooddddddoo...', '...oodd..ddoo...',
+    '...ooll..lloo...', '...ooo....ooo...'
+  ];
+  const invader1Rows = [
+    '................', '.....oooooo.....', '....ohhhhhho....', '...ohssssssho...',
+    '...osesssseso...', '...osssssssso...', '....oossssoo....', '...ooccccccoo...',
+    '..oocccggcccoo..', '..ooccccccccoo..', '...oobbbbbboo...', '...ooddddddoo...',
+    '..oollo..oollo..', '..oooo....oooo..'
+  ];
+  legacySprite('en_invader', invaderPal, invader0Rows);
+  legacySprite('en_invader0', invaderPal, invader0Rows);
+  legacySprite('en_invader1', invaderPal, invader1Rows);
+  sprite('item_soul', {
+    o: '#14060d', d: '#7a1226', r: '#d92644', p: '#ff708a', g: '#ffd86b', w: '#fff6e0'
+  }, [
+    '......oo......', '.....orro.....', '....orpppo....', '...orppwppo...',
+    '..orppwwgppo..', '..orpgwwgpro..', '..orppwwppdo..', '..odrrpprrdo..',
+    '...odrrrrdo...', '....oddddo....', '.....orro.....', '....or..ro....',
+    '.....o..o.....', '..............'
+  ]);
+
   legacySprite('gear_helmet', { o: '#14101c', m: '#8c96a8', l: '#cfd8e8', r: '#d93d4b' }, [
     '......rrrr......', '.....orrrro.....', '....oommmmoo....', '...ommllllmmo...',
     '...ommooommmo...', '...ommooommmo...', '....oommmmoo....'

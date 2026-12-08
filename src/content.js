@@ -516,6 +516,7 @@ export function rollDungeonTheme() {
 }
 
 export const ENEMY_TYPES = {
+  invader: { name: 'Dark Spirit', sprite: 'en_invader0', hp: 24, spd: 86, dmg: 2, coins: 0, ai: 'invader', size: 16, minFloor: 99, specialOnly: true, isInvader: true, knockResist: 0.35 },
   "thief": {
     "name": "Thief",
     "sprite": "en_thief",
@@ -1028,5 +1029,13 @@ export function canGhostYoink(player, item) {
     case 'coin': case 'gem': case 'diamond': case 'vial': return true;
     case 'heart': return !player.ultra && player.hp < player.maxHp;
     default: return false;
+  }
+}
+
+export function invaderArchetype(weaponId) {
+  switch (weaponId) {
+    case 'ghostraffe': case 'grass': return 'poker';
+    case 'bow': case 'crossbow': case 'colt': case 'laser': return 'ranged';
+    default: return 'melee';
   }
 }

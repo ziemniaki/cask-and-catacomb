@@ -1,10 +1,10 @@
-import { runFate } from '../src/fate.js?v=82';
-import { ENEMY_TYPES } from '../src/content.js?v=29';
-import { compareRuns, runScore, validRun } from '../src/ranking.js?v=31';
+import { runFate } from '../src/fate.js?v=84';
+import { ENEMY_TYPES } from '../src/content.js?v=30';
+import { compareRuns, runScore, validRun } from '../src/ranking.js?v=32';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { favourite, suggestedName } from '../src/ledger.js?v=103';
-import { spawnVaultLootAt } from '../src/world.js?v=87';
+import { favourite, suggestedName } from '../src/ledger.js?v=104';
+import { spawnVaultLootAt } from '../src/world.js?v=88';
 import { lootLocker } from '../src/lootlocker-config.js';
 import { gameFixture } from './game-fixture.mjs';
 
@@ -126,14 +126,14 @@ test('a later LootLocker page can supply the fastest millisecond and the richest
   openTavernWhiteboard(fixture);
   await new Promise(resolve => setImmediate(resolve));
   const rows = elements.get('ledgerRows');
-  assert.deepEqual(requests, [0, 9, 18]);
+  assert.deepEqual(requests, [0, 0, 9, 18]); // One silent title prefetch, followed by ledger pages.
   assert.equal(rows.children[0].children[1].textContent, 'Player 17');
   const stats = rows.children[0].children.at(-1);
   assert.deepEqual(stats.children.map(cell => cell.className), ['ledger-depth', 'ledger-time', 'ledger-coins']);
   assert.deepEqual(rows.children.map(row => row.children[0].textContent), ['01', ...Array(7).fill('02')]);
   elements.get('ledgerNext').dispatch('click');
   assert.equal(rows.children[0].children[0].textContent, '09');
-  assert.deepEqual(requests, [0, 9, 18]);
+  assert.deepEqual(requests, [0, 0, 9, 18]); // One silent title prefetch, followed by ledger pages.
 });
 
 test('Personal uses each shared board place, including outsiders, ties, pending uploads and discarded scores', async t => {

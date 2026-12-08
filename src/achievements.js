@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=29';
+import { WEAPONS } from './content.js?v=30';
 
 export const ACHIEVEMENTS = [
   {
@@ -497,6 +497,8 @@ export const ACHIEVEMENTS = [
   { id: 'jordan_bowling', title: 'Creased', tier: 'odd', pts: 350, desc: 'Dropped two foes in a single Jordan dash.' },
   { id: 'tung_swarm', title: 'TUNG TUNG TUNG', tier: 'odd', pts: 350, desc: 'Three frantic logs running at once. Absolute carpentry chaos.' },
   { id: 'osha_violation', title: 'OSHA Violation', tier: 'odd', pts: 450, desc: 'A Legendary Tung bonked a Warden or Boss into retirement.' },
+  { id: 'invader_slain', title: 'Go Back To Your Own Basement', tier: 'odd', pts: 600, desc: 'Banished a Dark Spirit and pocketed their lunch money.' },
+  { id: 'soul_eater', title: 'Identity Theft', tier: 'odd', pts: 400, desc: "Absorbed another adventurer's soul. Tastes like stale ale." },
   { id: 'cud_spitter', title: 'Chew Your Food', tier: 'odd', pts: 300, desc: "Spat a wall-phasing wad of stolen bullets into someone's face." },
   { id: 'swallow_whole', title: 'No Chewing Required', tier: 'odd', pts: 500, desc: 'Gulped five basement residents whole through solid masonry.' }
 ];
@@ -603,6 +605,8 @@ export function recordAchievementEvent(game, event, data = {}) {
     case 'snailCollect':unlock('snail_find');break;
     case 'gravelordAwaken':unlock('gravelord_wake');break;
     case 'sovereignClear':unlock('sovereign_clear');break;
+    case 'invaderSlain':unlock('invader_slain');break;
+    case 'soulAbsorb':unlock('soul_eater');break;
     case 'ghostGulp':bump('ghostGulps');if(c.ghostGulps>=5)unlock('swallow_whole');break;
     case 'tungSwarm':unlock('tung_swarm');break;
     case 'jordanDouble':unlock('jordan_bowling');break;

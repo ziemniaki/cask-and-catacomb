@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=29';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck } from './content.js?v=30';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -94,7 +94,7 @@ export function createTavernFloor() {
   };
 }
 
-export function generateDungeonFloor(depth, player = null, scrollTargetFloor = null, snailTargetFloor = null, gravelordTargetFloor = null) {
+export function generateDungeonFloor(depth, player = null, scrollTargetFloor = null, snailTargetFloor = null, gravelordTargetFloor = null, invasionTargetFloor = null) {
   const cfg = CROWN_VAULT_FLOORS[depth];
   const w = 34 + Math.min(8, depth);
   const h = 26 + Math.min(6, depth);
@@ -338,6 +338,10 @@ export function generateDungeonFloor(depth, player = null, scrollTargetFloor = n
   if (depth === 10) placeCrownStairs(floor);
   if (cfg) seedCrownVault(floor,player);
   if (depth === gravelordTargetFloor && depth >= 2 && depth <= 9) placeGravelordShrine(floor);
+  if (invasionTargetFloor && depth === invasionTargetFloor && depth >= 1 && depth <= FINAL_DEPTH && rooms.length > 1) {
+    const room = pick(rooms.slice(1));
+    floor.invasionTrigger = { roomIndex: rooms.indexOf(room), x: (room.cx + 0.5) * TILE, y: (room.cy + 0.5) * TILE, room, triggered: false };
+  }
   return floor;
 }
 
@@ -381,7 +385,7 @@ export function makeEnemy(type, { x, y }, depth, isInitial = false, isMini = fal
   return {
     type, name, sprite: def.sprite, ai: def.ai,
     x, y, vx: 0, vy: 0, hp, maxHp: hp, spd, dmg, coins, size,
-    specialOnly: Boolean(def.specialOnly), isGravelord: Boolean(def.isGravelord), knockResist: def.knockResist || 0,
+    specialOnly: Boolean(def.specialOnly), isInvader: Boolean(def.isInvader), isGravelord: Boolean(def.isGravelord), knockResist: def.knockResist || 0,
     poisonCd: 2.0, summonCd: 4.0, laserCd: 3.2, laser: null,
     isMini, isInitial, isFloorBoss: Boolean(isFloorBoss && isInitial && !isMini), wardenBuffs,
     facing: 1, state: 'idle', stateT: rand(0.4, 1.4), atkCd: rand(0.5, 1.3),

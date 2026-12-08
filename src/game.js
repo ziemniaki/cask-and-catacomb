@@ -1,23 +1,24 @@
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=29';
-import { createAchievementUI } from './ui.js?v=31';
-import { bindHud } from './hud.js?v=101';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=1';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=30';
+import { createAchievementUI } from './ui.js?v=32';
+import { bindHud } from './hud.js?v=102';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
-import { runFate } from './fate.js?v=83';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=103';
-import { SFX } from './audio.js?v=29';
-import { createCombat } from './combat.js?v=94';
+import { runFate } from './fate.js?v=84';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=104';
+import { SFX } from './audio.js?v=30';
+import { createCombat } from './combat.js?v=95';
 import {
   WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=29';
+} from './content.js?v=30';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=95';
-import { buildAllSprites } from './sprites.js?v=28';
+import { createRenderer } from './render.js?v=96';
+import { buildAllSprites } from './sprites.js?v=29';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=87';
+} from './world.js?v=88';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -25,7 +26,7 @@ const ui = Object.fromEntries([
   'gameCanvas', 'hud', 'touchControls', 'titleOverlay', 'endOverlay', 'endAttackHint',
   'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
-  'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
+  'soulSlot', 'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
   'lampPill', 'headPill', 'shoePill', 'crownPill', 'jewelPill', 'sovereignBadge', 'buffBanner', 'buffName',
   'buffFill', 'toastBanner', 'toastTitle', 'toastDesc', 'interactLabel', 'interactKey', 'promptGlyph', 'interactGlyph', 'interactionPrompt', 'btnInteract', 'btnAttack',
   'btnMute', 'game-root', 'btnDash', 'dashCooldownRing', 'attackCooldownRing', 'endTitle', 'endSubtitle', 'endMode', 'endRank', 'endLoadout',
@@ -41,6 +42,8 @@ let elapsedMs = 0;
 let displayedSeconds = -1;
 const game = {
   achievements: createAchievementState(),
+  playerName, invasionRun: Math.random() < 0.10, invasionFloor: randInt(1, FINAL_DEPTH),
+  invasionTriggered: false, invasionDefeated: false, invaderSoul: null,
   mode: 'title', paused: false, setPaused, togglePause, tavernSpeechIdx: 0, time: 0, hitStop: 0, shake: 0,
   maxDepth: 0, escapeMode: false, coins: 0, kills: 0, highScore: getHighScore(),
   toastTimer: 0, horrorFlicker: 0, nextInteraction: 0,
@@ -337,7 +340,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   p.glitchTimer = 0;
   p.poisonGroundT = 0;
   game.maxDepth = Math.max(game.maxDepth, depth);
-  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null);
+  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null);
   const f = game.curFloor = game.floors[depth];
   updateDungeonClock();
   (game.tungs ||= []).length = 0;
@@ -489,6 +492,8 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
 
 function startNewRun() {
   if (game.mode === 'play') return;
+  const mode = preferences.ultra ? 'ultra' : 'normal';
+  if (hasDOM && !loadCachedInvaders(mode).length) prefetchInvaders(mode).catch(() => {});
   SFX.init();
   input.reset();
   (game.tungs ||= []).length = 0;
@@ -497,6 +502,8 @@ function startNewRun() {
     achievements: createAchievementState(),
     crownVaultUnlocked: false, sovereignConquered: false, crownGateToastAt: 0,
     gravelordRun: Math.random() < 0.25, gravelordFloor: randInt(2, 9), gravelordDefeated: false, gravelordAwakened: false, snailConsumed: false, pendingShrine: null,
+    invasionRun: Math.random() < 0.10, invasionFloor: randInt(1, FINAL_DEPTH),
+    invasionTriggered: false, invasionDefeated: false, invaderSoul: null,
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
     coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, floors: [], player: createPlayer()
   });
@@ -832,6 +839,10 @@ function interact() {
       toast('BARKEEP', '"' + rumor + '"');
     }
     game.toastTimer = 4.8;
+    if (game.invasionRun) {
+      ui.toastDesc.textContent += "\nOh, did you just feel a cold breeze, too?";
+      game.toastTimer += 1.8;
+    }
     refreshHud();
   } else if (interaction.type === 'merchant') {
     const m = f.merchant;
@@ -1044,6 +1055,7 @@ function updatePlayer(dt) {
     const jStats = jordanStats(p);
     if (jStats) speed *= jStats.moveMult;
     if (rStats) speed *= rStats.moveMult * (p.rollerBoostT > 0 ? 1 + rStats.bounceBoost : 1);
+    if (game.invaderSoul) speed *= 1.12;
     const activeWpn = activeWeapon(p);
     if (activeWpn.moveBonus) speed *= activeWpn.moveBonus;
     if (p.buff?.id === 'fast') speed *= 1.55;
@@ -1232,6 +1244,20 @@ function updatePickups(dt) {
       }
       continue;
     }
+    if (item.kind === 'soul') {
+      if (d < 16 && hasLineOfSight(f, p.x, p.y, item.x, item.y)) {
+        game.invaderSoul = { name: item.soulName, rank: item.soulRank };
+        f.pickups.splice(i, 1);
+        SFX.soulAbsorb();
+        spawnParticles(p.x, p.y, '#ff4768', 18, 120);
+        spawnParticles(p.x, p.y, '#ffd86b', 12, 95);
+        floatText(p.x, p.y - 20, item.soulName.toUpperCase() + "'S SOUL!", '#ffd86b');
+        toast(item.soulName.toUpperCase() + "'S SOUL ABSORBED", '+1.5 Attack & +12% Move Speed for this run.');
+        recordAchievementEvent(game, 'soulAbsorb');
+        refreshHud();
+      }
+      continue;
+    }
     if (item.kind === 'snail') {
       if (d < 13 && hasLineOfSight(f, p.x, p.y, item.x, item.y)) {
         game.snailFound = true;
@@ -1322,6 +1348,7 @@ function update(dt) {
   tickAchievementTimers(game, dt);
   if (game.mode !== 'play') return;
   updateAmbience(dt);
+  combat.updateInvasion(dt);
   combat.updateGravelord(dt);
   combat.updateEnemies(dt);
   if (game.mode !== 'play') return;
@@ -1361,6 +1388,7 @@ function update(dt) {
 
 function useName(field) {
   playerName = field.value.trim().slice(0, 24) || playerName;
+  game.playerName = playerName;
   ui.playerName.value = playerName;
   saveName(playerName);
 }
@@ -1381,6 +1409,7 @@ function answerShady(accept) {
 }
 
 if (hasDOM) {
+  prefetchInvaders(preferences.ultra ? 'ultra' : 'normal').catch(() => {});
   ui.playerName.value ||= playerName;
   ui.playerName.addEventListener('change', () => useName(ui.playerName));
   ui.btnStartGame.addEventListener('click', () => { useName(ui.playerName); startNewRun(); });

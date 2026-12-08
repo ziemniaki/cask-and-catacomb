@@ -185,6 +185,16 @@ export const SFX = {
     this.tone('sine', 82.4, 61.7, 1.4, 0.09, 0.12);
     this.tone('sine', 1568, 784, 0.7, 0.06, 0.15);
   },
+  invaderArrival() {
+    this.tone('triangle', 660, 165, 0.65, 0.12);
+    this.tone('sine', 82, 41, 0.9, 0.12);
+    this.tone('sine', 440, 110, 0.55, 0.08, 0.12);
+  },
+  soulAbsorb() {
+    this.tone('sine', 330, 440, 0.38, 0.10);
+    this.tone('triangle', 550, 660, 0.42, 0.07, 0.08);
+    this.tone('sine', 825, 880, 0.48, 0.06, 0.14);
+  },
   cudSpit() { this.tone('sine',240,620,0.09,0.10);this.noise(0.07,0.09,1000,3800); },
   gulp() { this.tone('triangle',520,180,0.09,0.11);this.tone('sawtooth',130,82,0.18,0.09,0.09); },
   tungSummon() {

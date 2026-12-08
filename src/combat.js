@@ -1,12 +1,13 @@
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=4';
-import { recordAchievementEvent } from './achievements.js?v=29';
-import { SFX } from './audio.js?v=29';
-import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=29';
-import { TILE, clamp, dist, rand, randInt } from './util.js?v=26';
+import { pickInvaderProfile } from './invaders.js?v=1';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=5';
+import { recordAchievementEvent } from './achievements.js?v=30';
+import { SFX } from './audio.js?v=30';
+import { MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=30';
+import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=87';
+} from './world.js?v=88';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -197,6 +198,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (position) f.enemies.push(Object.assign(mob, position));
   }
 
+  function invaderLootSpot(floor, x, y) {
+    const point = { x, y };
+    return collidesWorld(floor, x, y, 4) ? nearestWalkablePoint(floor, point, 4) : point;
+  }
+
   function enemySlain(enemy, cause = 'other', weaponId = null) {
     const f = game.curFloor;
     const p = game.player;
@@ -208,6 +214,34 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       floatText(p.x, p.y - 18, 'FREED!', '#59ff88');
     }
     game.kills++;
+    if (enemy.isInvader) {
+      game.invasionDefeated = true;
+      const position = invaderLootSpot(f, enemy.x, enemy.y);
+      const total = 400 + f.depth * 60 + (enemy.stolenCoins || 0);
+      const count = 12;
+      for (let i = 0; i < count; i++) {
+        const val = Math.floor(total / count) + (i < total % count ? 1 : 0);
+        f.pickups.push({ kind: i % 3 ? 'coin' : 'gem', val, x: position.x, y: position.y,
+          vx: rand(-90, 90), vy: rand(-90, 90), bob: rand(0, 6) });
+      }
+      const weaponSpot = invaderLootSpot(f, position.x - 10, position.y);
+      f.pickups.push({ kind: 'weapon', weaponId: enemy.weaponId, ...weaponSpot, bob: 0 });
+      if ((enemy.headgear || enemy.shoes) && Math.random() < 0.4) {
+        const gearSpot = invaderLootSpot(f, position.x, position.y + 10);
+        if (enemy.headgear && (!enemy.shoes || Math.random() < 0.5))
+          f.pickups.push({ kind: 'gear', gearId: enemy.headgear, ...gearSpot, bob: 0 });
+        else f.pickups.push({ kind: 'shoes', shoeId: enemy.shoes, ...gearSpot, bob: 0 });
+      }
+      const soulSpot = invaderLootSpot(f, position.x + 10, position.y);
+      f.pickups.push({ kind: 'soul', soulName: enemy.invaderName, soulRank: enemy.invaderRank, ...soulSpot, bob: 0 });
+      SFX.victory();
+      particles(position.x, position.y, '#d92644', 20, 120);
+      particles(position.x, position.y, '#ffd86b', 14, 100);
+      game.shake = Math.max(game.shake || 0, 9);
+      toast('DARK SPIRIT VANQUISHED!', 'Claim ' + enemy.invaderName + "'s gear and lingering Soul.");
+      recordAchievementEvent(game, 'invaderSlain');
+      checkClearance(); refreshHud(); return;
+    }
     if(f.depth>=11) {
       const position=collidesWorld(f,enemy.x,enemy.y,4)?nearestWalkablePoint(f,enemy,4):enemy;
       const {x,y}=position,elite=enemy.isFloorBoss||enemy.sovereignGuard;
@@ -290,7 +324,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
     // Flat Jewel power is applied once at impact for every player attack, including vines and AOEs.
     const jewelBonus=playerAttack?Math.min(MAX_CROWN_JEWELS,game.player?.crownJewels||0):0;
-    const damage = Math.max(1, Math.round((amount+jewelBonus) * 10) / 10);
+    const soulBonus = playerAttack && game.invaderSoul ? 1.5 : 0;
+    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus) * 10) / 10);
     enemy.hp -= damage;
     if (!isDot) enemy.hurtFlash = 0.14;
     if (burn > 0) { enemy.burnT = Math.max(enemy.burnT, burn); enemy.burnWeaponId = weaponId; }
@@ -1430,6 +1465,36 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     particles(best.x,best.y,shot.color,4,55);return true;
   }
 
+  function updateInvasion(dt) {
+    if (game.paused || game.mode !== 'play' || game.invasionTriggered) return;
+    const f = game.curFloor, trig = f?.invasionTrigger, p = game.player;
+    if (!trig || trig.triggered || !p || f.depth < 1 || f.depth > FINAL_DEPTH || protectedOnArrival()) return;
+    const room = trig.room, tx = p.x / TILE, ty = p.y / TILE;
+    if (!(tx >= room.x && tx < room.x + room.w && ty >= room.y && ty < room.y + room.h) &&
+        dist(p.x, p.y, trig.x, trig.y) > 68) return;
+    const mode = p.ultra ? 'ultra' : 'normal';
+    const profile = pickInvaderProfile(mode, game.playerName || '', game.invaderProfileOverride ? [game.invaderProfileOverride] : null);
+    const inv = makeEnemy('invader', trig, f.depth);
+    const d = f.depth;
+    inv.hp = inv.maxHp = Math.round(18 + d * 6.5);
+    inv.dmg = d >= 7 ? 3 : d >= 3 ? 2 : 1;
+    inv.spd = 78 + Math.min(28, d * 2.5) + (profile.shoes === 'rollers' ? 18 : profile.shoes === 'jordans' ? 10 : 0) + (profile.hat === 'hood' ? 8 : 0);
+    Object.assign(inv, { isInvader: true, invaderName: profile.name, invaderRank: profile.rank || null,
+      name: 'Dark Spirit ' + profile.name, weaponId: profile.weapon, headgear: profile.hat, shoes: profile.shoes,
+      archetype: invaderArchetype(profile.weapon), walkAnim: 0, swingAnim: 0, dashCd: 2.2, dashT: 0, state: 'chase' });
+    const spot = findEnemyPlacement(f, inv, p, trig) || nearestWalkablePoint(f, trig, enemyRadius(inv));
+    if (!spot || overlapsSpawnBox(spot, p, enemyRadius(inv)) || collidesProps(f, spot.x, spot.y, enemyRadius(inv))) return;
+    inv.x = spot.x; inv.y = spot.y;
+    trig.triggered = true; game.invasionTriggered = true;
+    f.enemies.push(inv);
+    SFX.invaderArrival(); SFX.horror();
+    game.horrorFlicker = 0.7; game.shake = Math.max(game.shake || 0, 7);
+    particles(inv.x, inv.y, '#d92644', 20, 120);
+    const rankTag = inv.invaderRank ? 'Rank #' + inv.invaderRank + ' · ' : '';
+    toast('DARK SPIRIT ' + inv.invaderName.toUpperCase() + ' INVADED!', rankTag + 'Wielding ' + WEAPONS[inv.weaponId].name + '.');
+    floatText(inv.x, inv.y - 20, 'INVADER!', '#ff4757');
+  }
+
   function chaseEnemy(e, dt) {
     const f = game.curFloor;
     const p = findAggroTarget(e);
@@ -1448,6 +1513,75 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     let followRoute = route;
 
     switch (e.ai) {
+      case 'invader': {
+        e.swingAnim = Math.max(0, (e.swingAnim || 0) - dt);
+        e.dashCd = Math.max(0, (e.dashCd || 0) - dt);
+        e.dashT = Math.max(0, (e.dashT || 0) - dt);
+        const loot = f.pickups;
+        let coin = null, coinSq = 48 * 48;
+        if (loot) for (let i = loot.length - 1; i >= 0; i--) {
+          const item = loot[i];
+          if (item.kind !== 'coin' && item.kind !== 'gem') continue;
+          const sq = (e.x - item.x) ** 2 + (e.y - item.y) ** 2;
+          if (sq > 48 * 48 || !hasLineOfSight(f, e.x, e.y, item.x, item.y)) continue;
+          if (sq < 16 * 16) {
+            e.stolenCoins = (e.stolenCoins || 0) + (item.val || 5);
+            loot.splice(i, 1); SFX.coin(); floatText(e.x, e.y - 16, 'MINE!', '#ff708a');
+          } else if (sq < coinSq) { coin = item; coinSq = sq; }
+        }
+        if (e.archetype === 'melee') {
+          if ((e.shoes === 'jordans' || e.headgear === 'hood') && visible && d > 48 && d < 120 && e.dashCd <= 0) {
+            e.dashT = 0.22; e.dashCd = 3.2; e.chargeAngle = angle;
+            particles(e.x, e.y, '#ff3b4f', 6, 65);
+          }
+          if (e.dashT > 0) { heading = e.chargeAngle; speed = 215; followRoute = false; }
+          if (visible && d < 32 && e.atkCd <= 0) {
+            e.atkCd = e.weaponId === 'katana' ? 0.85 : 1.15; e.swingAnim = 0.18;
+            game.slashes?.push({ x: e.x, y: e.y, angle, arc: 1.6, range: 26, color: '#ff4757', life: 0.14, maxLife: 0.14 });
+            if (d < 28 && (isTung || p.buff?.id !== 'phase')) {
+              const hit = damageTarget(p, isTung, e.dmg, { kind: 'invaderSlash', ownerName: e.name });
+              if (hit && !isTung && e.weaponId === 'mudmud' && !hasSlowImmunity(p)) p.slowTimer = Math.max(p.slowTimer || 0, 1.2);
+              if (hit && e.weaponId === 'vampire') e.hp = Math.min(e.maxHp, e.hp + 2);
+            }
+          }
+        } else if (e.archetype === 'poker') {
+          if (e.state === 'aiming') {
+            speed = 0;
+            if ((e.stateT -= dt) <= 0) {
+              game.beams?.push({ x1: e.x, y1: e.y, x2: e.telegraphX, y2: e.telegraphY, color: '#c4ffac', life: 0.14, maxLife: 0.14 });
+              e.swingAnim = 0.18;
+              if (pointToSegment(p.x, p.y, e.x, e.y, e.telegraphX, e.telegraphY) <= 10 && visible && (isTung || p.buff?.id !== 'phase'))
+                damageTarget(p, isTung, e.dmg, { kind: 'invaderSlash', ownerName: e.name });
+              e.state = 'chase'; e.atkCd = 1.85;
+            }
+          } else if (visible && d < 88 && e.atkCd <= 0) {
+            e.state = 'aiming'; e.stateT = 0.48; speed = 0;
+            e.telegraphX = e.x + Math.cos(angle) * 78; e.telegraphY = e.y + Math.sin(angle) * 78;
+          }
+        } else {
+          if (visible && d < 78) { heading += Math.PI; followRoute = false; }
+          else if (visible && d <= 145) speed = 0;
+          if (e.state === 'aiming') {
+            speed = 0;
+            if ((e.stateT -= dt) <= 0) {
+              const a = Math.atan2(e.telegraphY - e.y, e.telegraphX - e.x);
+              if (e.weaponId === 'crossbow') {
+                enemyShot(e, a - 0.10, 245, 'invaderShot', '#ff4d66');
+                enemyShot(e, a + 0.10, 245, 'invaderShot', '#ff4d66');
+              } else enemyShot(e, a, 245, 'invaderShot', '#ff4d66');
+              e.state = 'chase'; e.atkCd = 2.0; e.swingAnim = 0.18;
+            }
+          } else if (visible && d < 185 && e.atkCd <= 0) {
+            e.state = 'aiming'; e.stateT = 0.50; speed = 0;
+            e.telegraphX = p.x; e.telegraphY = p.y;
+          }
+        }
+        if (coin && d > 42 && e.state !== 'aiming' && e.dashT <= 0) {
+          heading = angleTo(e, coin); speed = e.spd; followRoute = false;
+        }
+        e.walkAnim = (e.walkAnim || 0) + dt * (speed > 10 ? 7 : 0);
+        break;
+      }
       case 'gravelord': {
         const enraged = e.hp < e.maxHp * 0.5;
         const summonCooldown = enraged ? 2.8 : 4.0;
@@ -2104,5 +2238,5 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  return { updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
+  return { updateInvasion, updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
 }
