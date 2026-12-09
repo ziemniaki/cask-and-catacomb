@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=34';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=35';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -366,6 +366,13 @@ export function generateDungeonFloor(depth, player = null, scrollTargetFloor = n
     const tab=options?.unpaidTab;
     if(tab&&tab.depth===depth){const pos=site();if(pos)pickups.push({kind:'unpaidTab',...pos,coins:tab.coins,weaponId:tab.weaponId,weaponMod:tab.weaponMod||null,killer:tab.killer||'',bob:0});}
   }
+  if((options?.forceMeadowPortal||options?.meadowTargetFloor!=null&&depth===options.meadowTargetFloor)&&rooms.length>1){
+    const sites=spawnTiles.filter(pt=>rooms.slice(1).some(r=>pt.x/TILE>r.x&&pt.x/TILE<r.x+r.w-1&&pt.y/TILE>r.y&&pt.y/TILE<r.y+r.h-1)&&
+      grid[Math.floor(pt.y/TILE)][Math.floor(pt.x/TILE)]===T.FLOOR&&!collidesWorld(floor,pt.x,pt.y,9)&&
+      !props.some(pr=>pr.hp>0&&dist(pr.x,pr.y,pt.x,pt.y)<24)&&!pickups.some(pr=>dist(pr.x,pr.y,pt.x,pt.y)<24)&&
+      dist(pt.x,pt.y,stairsUpPos.x,stairsUpPos.y)>48&&(!stairsDownPos||dist(pt.x,pt.y,stairsDownPos.x,stairsDownPos.y)>48));
+    if(sites.length)floor.portal={realmId:'meadow',...pick(sites),sprite:'prop_portal_meadow',cleared:false,pocketFloor:null};
+  }
   return floor;
 }
 
@@ -409,7 +416,7 @@ export function makeEnemy(type, { x, y }, depth, isInitial = false, isMini = fal
   return {
     type, name, sprite: def.sprite, ai: def.ai,
     x, y, vx: 0, vy: 0, hp, maxHp: hp, spd, dmg, coins, size,
-    specialOnly: Boolean(def.specialOnly), isInvader: Boolean(def.isInvader), isGoldRat: Boolean(def.isGoldRat), isGravelord: Boolean(def.isGravelord), knockResist: def.knockResist || 0,
+    specialOnly: Boolean(def.specialOnly), isInvader: Boolean(def.isInvader), isGoldRat: Boolean(def.isGoldRat), isEnt: Boolean(def.isEnt), isUnicorn: Boolean(def.isUnicorn), isGravelord: Boolean(def.isGravelord), knockResist: def.knockResist || 0,
     poisonCd: 2.0, summonCd: 4.0, laserCd: 3.2, laser: null,
     isMini, isInitial, isFloorBoss: Boolean(isFloorBoss && isInitial && !isMini), wardenBuffs,
     facing: 1, state: 'idle', stateT: rand(0.4, 1.4), atkCd: rand(0.5, 1.3),
@@ -476,6 +483,7 @@ export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment 
 
 export function isTileSolid(floor, tx, ty) {
   const tile = floor.grid[ty]?.[tx];
+  if(floor.realmId==='meadow')return tile!==1&&tile!==2;
   return tile !== T.FLOOR && tile !== T.UP && tile !== T.DOWN;
 }
 
@@ -569,6 +577,12 @@ export function resolveWallStuck(floor, entity, radius) {
 }
 
 export function updateFloorClearance(floor) {
+  if (floor.isPocket) {
+    let alive = 0;
+    for (let i = 0; i < floor.enemies.length; i++) if (floor.enemies[i].hp > 0) alive++;
+    floor.initialFoes = alive;
+    return false;
+  }
   floor.initialFoes = floor.enemies.filter(enemy => (floor.depth>=11 ? enemy.isVaultDefender : enemy.isInitial) && enemy.hp > 0).length;
   const opened = floor.depth > 0 && floor.depth !== FINAL_DEPTH && floor.depth < MAX_BONUS_DEPTH && !floor.stairsOpen && floor.initialFoes === 0;
   if (opened) floor.stairsOpen = true;
@@ -985,4 +999,21 @@ export function raycastBeam(floor, x0, y0, angle, maxDist = 360) {
     if (step === maxDist) break;
   }
   return { endX, endY, hitWall: false };
+}
+
+export function generateMeadowPocketFloor(sourceDepth=2,player=null){
+  const w=13,h=11,grid=Array.from({length:h},()=>Array(w).fill(0));
+  for(let y=2;y<=8;y++)for(let x=2;x<=10;x++)if(!((x===2||x===10)&&(y===2||y===8)))grid[y][x]=1;
+  for(let x=3;x<=9;x++)grid[5][x]=2;for(let y=3;y<=7;y++)grid[y][6]=2;
+  const totems=[{tx:2,ty:5,dx:1,dy:0},{tx:10,ty:5,dx:-1,dy:0},{tx:6,ty:2,dx:0,dy:1},{tx:6,ty:8,dx:0,dy:-1}];
+  for(const t of totems)grid[t.ty][t.tx]=3;
+  const ent=makeEnemy('ent',center(6,5),sourceDepth);Object.assign(ent,{ironbark:2,maxIronbark:2,stunT:0,hp:18+sourceDepth*3,maxHp:18+sourceDepth*3,isInitial:true,isFloorBoss:false});
+  const enemies=[ent];for(const [x,y] of [[4,3],[8,7]]){const e=makeEnemy('unicorn',center(x,y),sourceDepth);Object.assign(e,{hp:10+sourceDepth*2,maxHp:10+sourceDepth*2,isInitial:true,isFloorBoss:false});enemies.push(e);}
+  const start=center(3,6);
+  return {depth:sourceDepth,sourceDepth,w,h,grid,isPocket:true,realmId:'meadow',daylight:true,cleared:false,
+    start,spawnUp:start,spawnDown:start,stairsUpPos:null,stairsDownPos:null,stairsOpen:true,initialFoes:3,respawnTimer:Infinity,
+    props:[],pickups:[],enemies,rooms:[{x:2,y:2,w:9,h:7}],explored:Array.from({length:h},()=>Array(w).fill(true)),
+    totems,plates:[{tx:4,ty:5,totemIdx:0,windup:0,cooldown:0},{tx:8,ty:5,totemIdx:1,windup:0,cooldown:0},{tx:6,ty:3,totemIdx:2,windup:0,cooldown:0},{tx:6,ty:7,totemIdx:3,windup:0,cooldown:0}],
+    returnPortal:{...center(3,7),sprite:'prop_portal_meadow'},shrine:{...center(9,3),sprite:'prop_shrine_meadow',locked:true,opened:false},
+    torches:[],pipes:[],cats:[],blightTiles:[],blightLookup:new Map(),iceTimers:new Float32Array(w*h),iceStyle:new Uint8Array(w*h),hasIce:false};
 }

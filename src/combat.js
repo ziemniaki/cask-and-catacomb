@@ -1,13 +1,13 @@
-import { pickInvaderProfile } from './invaders.js?v=5';
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=8';
-import { recordAchievementEvent } from './achievements.js?v=34';
-import { SFX } from './audio.js?v=32';
-import { MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=34';
+import { pickInvaderProfile } from './invaders.js?v=6';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=9';
+import { recordAchievementEvent } from './achievements.js?v=35';
+import { SFX } from './audio.js?v=33';
+import { SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=35';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=93';
+} from './world.js?v=94';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -69,6 +69,17 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function checkClearance() {
     const floor = game.curFloor;
+    if (floor.isPocket) {
+      updateFloorClearance(floor);
+      if (floor.realmId === 'meadow' && floor.shrine?.locked && floor.initialFoes === 0) {
+        floor.shrine.locked = false;
+        floor.cleared = true;
+        SFX.victory();
+        particles(floor.shrine.x, floor.shrine.y, '#54ff9f', 16, 110);
+        toast('THE CLEARING CALMS', 'The vines unwind from the Sunlit Shrine.');
+      }
+      return;
+    }
     const previous = floor.initialFoes;
     if (updateFloorClearance(floor)) {
       SFX.unlock();
@@ -96,10 +107,25 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function damagePlayer(amount, source = null, backfire = false, cause = 'other') {
     const p = game.player;
     if (game.mode !== 'play' || (!backfire && (p.invuln > 0 || p.dashTime > 0 || protectedOnArrival()))) return false;
-    if (amount <= 0 || p.buff?.id === 'phase' || ((p.headgear === 'clover' || p.hangoverShield) && p.invuln > 0)) return false;
-    if (p.hangoverShield && !source?.bypassGamble && !(p.invuln > 0)) {
-      p.hangoverShield=false;p.invuln=Math.max(p.invuln||0,.75);SFX.pourSip();
-      particles(p.x,p.y,'#e27aff',10,95);floatText(p.x,p.y-18,'HIC! SAVED!','#f08cff');refreshHud();return false;
+    if (amount <= 0 || p.buff?.id === 'phase' || ((p.headgear === 'clover' || p.hangoverShield || (p.sunlitDewCharges||0)>0) && p.invuln > 0)) return false;
+    if (p.hangoverShield && !source?.bypassGamble) {
+      p.hangoverShield = false;
+      p.invuln = Math.max(p.invuln || 0, 0.75);
+      SFX.pourSip();
+      particles(p.x, p.y, '#e8a838', 10, 95);
+      floatText(p.x, p.y - 18, 'HIC! SOBERED UP!', '#ffe375');
+      refreshHud();
+      return false;
+    }
+    if ((p.sunlitDewCharges || 0) > 0 && !source?.bypassGamble) {
+      p.sunlitDewCharges -= 1;
+      p.invuln = Math.max(p.invuln || 0, 0.75);
+      SFX.dewShatter();
+      particles(p.x, p.y, '#4ad4ff', 10, 95);
+      particles(p.x, p.y, '#ffffff', 6, 80);
+      floatText(p.x, p.y - 18, 'DEW SHATTER!', '#9ee8ff');
+      refreshHud();
+      return false;
     }
     const gambleEligible = p.headgear === 'clover' && !source?.bypassGamble;
     if (gambleEligible) {
@@ -381,8 +407,17 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     refreshHud();
   }
 
-  function damageEnemy(enemy, amount, kx = 0, ky = 0, crit = false, burn = 0, isDot = false, playerAttack = true, cause = playerAttack ? 'weapon' : 'other', weaponId = activeWeapon(game.player).id) {
+  function damageEnemy(enemy, amount, kx = 0, ky = 0, crit = false, burn = 0, isDot = false, playerAttack = true, cause = playerAttack ? 'weapon' : 'other', weaponId = activeWeapon(game.player).id, opts = null) {
     if (enemy.hp <= 0) return false;
+    if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause='sunDart';weaponId=null;}
+    if(enemy.isEnt){
+      if((enemy.ironbark||0)>0){
+        if(!opts?.fromSunDart){SFX.plateClick();particles(enemy.x,enemy.y,'#946239',5,50);floatText(enemy.x,enemy.y-18,'THUNK! 0','#d9cfa9');return false;}
+        enemy.ironbark--;enemy.stunT=1.1;enemy.hurtFlash=.25;enemy.shieldUp=false;
+        SFX.barkCrack();game.shake=Math.max(game.shake||0,5);particles(enemy.x,enemy.y,'#82eb78',10,100);
+        floatText(enemy.x,enemy.y-20,enemy.ironbark?'CRACK! ('+enemy.ironbark+' LEFT)':'IRONBARK SHATTERED!',enemy.ironbark?'#ffd452':'#54ff9f');amount=4;
+      }else if(!opts?.fromSunDart)amount*=2;
+    }
     if (enemy.type === 'knight' && enemy.shieldUp) {
       if (!isDot) SFX.hit();
       floatText(enemy.x, enemy.y - 12, 'BLOCKED!', '#b0c8e8');
@@ -395,9 +430,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const soulBonus = playerAttack && game.invaderSoul ? 1.5 : 0;
     const spiceBonus=playerAttack?((game.player.grudgeTimer||0)>0?2:0)+(game.player.pourId==='rage'&&game.curFloor.depth===1?2:0):0;
     if(playerAttack&&game.player.pourId==='rage'&&game.curFloor.depth===1){kx*=2.2;ky*=2.2;}
-    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus) * 10) / 10);
+    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus + (playerAttack&&game.player.hasSunlitDew?SUNLIT_DEW_PASSIVE.bonusAtk:0)) * 10) / 10);
     enemy.hp -= damage;
-    if (!isDot) enemy.hurtFlash = 0.14;
+    if (!isDot) enemy.hurtFlash = opts?.fromSunDart && enemy.isEnt ? 0.25 : 0.14;
     if (burn > 0) { enemy.burnT = Math.max(enemy.burnT, burn); enemy.burnWeaponId = weaponId; }
     // Knockback respects the same walls as movement.
     const knock = 1 - (enemy.knockResist || 0);
@@ -413,8 +448,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function dash(direction) {
     const p = game.player;
     if (game.mode !== 'play' || game.paused || p.dashCd > 0 || dashRestricted(p)) return;
-    const dirX = p.buff?.id === 'drunk' ? -direction.x : direction.x;
-    const dirY = p.buff?.id === 'drunk' ? -direction.y : direction.y;
+    const dirX = isMovementInverted(p) ? -direction.x : direction.x;
+    const dirY = isMovementInverted(p) ? -direction.y : direction.y;
     const hasInput = Math.hypot(dirX, dirY) > 0.08;
     const angle = hasInput ? Math.atan2(dirY, dirX) : Math.atan2(p.fy, p.fx);
     p.fx = Math.cos(angle);
@@ -1570,6 +1605,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function chaseEnemy(e, dt) {
     const f = game.curFloor;
+    if((e.stunT||0)>0){e.stunT=Math.max(0,e.stunT-dt);return;}
     const p = e.isGoldRat ? game.player : findAggroTarget(e);
     const isTung = p !== game.player;
     const d = dist(e.x, e.y, p.x, p.y);
@@ -1882,7 +1918,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           }
           break;
         }
-        if (!isTung && !p.grabbedBy && !rollerImmune && p.buff?.id !== 'phase' && p.dashTime <= 0 &&
+        if (!e.isEnt && !isTung && !p.grabbedBy && !rollerImmune && p.buff?.id !== 'phase' && p.dashTime <= 0 &&
             visible && touchesPlayer(e, p)) {
           e.grabbing = true;
           e.shieldUp = false;
@@ -2147,6 +2183,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       chaseEnemy(e, dt);
       if (game.mode !== 'play') return;
       if(e.escaped){f.enemies.splice(i,1);continue;}
+      if ((e.stunT || 0) > 0) continue;
       if (e.grabbing) continue;
       for (let j = 0; j < i; j++) {
         const other = f.enemies[j];
@@ -2188,6 +2225,64 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return false;
   }
 
+  function updateMeadowTraps(dt) {
+    const f = game.curFloor, p = game.player;
+    if (game.paused || game.mode !== 'play' || f?.realmId !== 'meadow') return;
+    for (let i = 0; i < f.plates.length; i++) {
+      const plate = f.plates[i];
+      plate.cooldown = Math.max(0, plate.cooldown - dt);
+      if (plate.windup > 0) {
+        plate.windup -= dt;
+        if (plate.windup <= 0) {
+          const t = f.totems[plate.totemIdx];
+          // Start just beyond the solid totem face, including west/north shots.
+          game.projectiles?.push({ isSunDart: true, fromEnemy: false, hitsPlayer: true, hitsEnemies: true,
+            kind: 'sunDart', x: t.tx * TILE + 12 + t.dx * 12.5, y: t.ty * TILE + 12 + t.dy * 12.5,
+            vx: t.dx * 290, vy: t.dy * 290, dmg: 12, life: 1.6, color: '#ffd452' });
+          SFX.dartFire();
+        }
+      } else if (plate.cooldown <= 0 && Math.hypot(p.x - (plate.tx * TILE + 12), p.y - (plate.ty * TILE + 12)) < 13) {
+        plate.windup = 0.38;
+        plate.cooldown = 1.6;
+        SFX.plateClick();
+      }
+    }
+  }
+
+  function updateSunDart(shot, dt) {
+    const f = game.curFloor, p = game.player, dx = shot.vx * dt, dy = shot.vy * dt;
+    const wall = firstShotWall(f, shot.x, shot.y, dx, dy);
+    let best = wall?.time ?? Infinity, target = null;
+    // Reuse cached sprite spans and the normal swept wall collision; no extra grid.
+    for (let j = 0; j < f.enemies.length; j++) {
+      const e = f.enemies[j];
+      if (e.hp <= 0) continue;
+      const time = bodyHitTime(e, shot.x, shot.y, dx, dy, 2);
+      if (time < best) { best = time; target = e; }
+    }
+    const lengthSq = dx * dx + dy * dy;
+    const time = lengthSq ? clamp(((p.x - shot.x) * dx + (p.y - shot.y) * dy) / lengthSq, 0, 1) : 0;
+    if (pointToSegment(p.x, p.y, shot.x, shot.y, shot.x + dx, shot.y + dy) < 8 && time < best) {
+      damagePlayer(1, { kind: 'sunDart' });
+      return true;
+    }
+    if (target) {
+      damageEnemy(target, target.isEnt ? 4 : target.isUnicorn ? 14 : 12, { fromSunDart: true });
+      if (target.isUnicorn) {
+        floatText(target.x, target.y - 18, 'SKEWERED!', '#ffd452');
+        recordAchievementEvent(game, 'unicornSkewer');
+      }
+      return true;
+    }
+    if (wall) {
+      particles(shot.x + dx * wall.time, shot.y + dy * wall.time, '#ffd452', 3, 35);
+      return true;
+    }
+    shot.x += dx;
+    shot.y += dy;
+    return false;
+  }
+
   function updateProjectiles(dt) {
     const f = game.curFloor;
     const p = game.player;
@@ -2202,6 +2297,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         continue;
       }
 
+      if(shot.isSunDart){if(updateSunDart(shot,dt))shots.splice(i,1);continue;}
       if (shot.kind === 'homing' || shot.kind === 'voidOrb') {
         const turnRate = shot.kind === 'voidOrb' ? 1.55 : 2.2;
         const heading = Math.atan2(shot.vy, shot.vx);
@@ -2322,5 +2418,5 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  return { updateInvasion, updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
+  return { updateMeadowTraps, updateInvasion, updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
 }

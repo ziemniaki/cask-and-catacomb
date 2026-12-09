@@ -91,9 +91,9 @@ export async function gameFixture({reducedMotion = false, devicePixelRatio = 1, 
   globalThis.window = eventTarget({devicePixelRatio,matchMedia:()=>({matches:reducedMotion})});
   const dom=document, browser=window;
   globalThis.requestAnimationFrame = noop;
-  const url = new URL('../src/game.js?v=151', import.meta.url);
+  const url = new URL('../src/game.js?v=152', import.meta.url);
   const source = (await readFile(url,'utf8')).replace(/from '(\.\/[^']+)'/g,
     (_,path)=>'from '+JSON.stringify(new URL(path,url).href));
-  const exports = '\nexport {game,createPlayer,usePickup,updatePlayer,updatePickups,applyMagicBonus,renderer,input,refreshHud,enterFloor,interact,findInteraction,startNewRun,combat,update,finishRun,frame,spawnParticles,floatText};';
+  const exports = '\nexport {enterPocketRealm,exitPocketRealm,game,createPlayer,usePickup,updatePlayer,updatePickups,applyMagicBonus,renderer,input,refreshHud,enterFloor,interact,findInteraction,startNewRun,combat,update,finishRun,frame,spawnParticles,floatText};';
   return {...await import('data:text/javascript;base64,'+Buffer.from(source+exports+'\n// fixture '+(++fixtureId)).toString('base64')),elements,metrics,dom,browser};
 }

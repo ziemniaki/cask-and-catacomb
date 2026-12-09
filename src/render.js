@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=8';
-import { WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=34';
-import { SPRITES } from './sprites.js?v=32';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=9';
+import { SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=35';
+import { SPRITES } from './sprites.js?v=33';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=93';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=94';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -403,7 +403,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     terrain.height = floor.h * TILE;
     animatedTiles.length = 0;
     const tavern = floor.depth === 0;
-    const colors = tavern ? ['#6e4529', '#633c23'] : [pal.floorA || pal.floor, pal.floorB || pal.floorAlt];
+    const colors = tavern ? ['#6e4529', '#633c23'] : floor.daylight ? null : [pal.floorA || pal.floor, pal.floorB || pal.floorAlt];
     function fill(color, x, y, w, h) {
       terrainCtx.fillStyle = color;
       terrainCtx.fillRect(x, y, w, h);
@@ -412,6 +412,27 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       for (let tx = 0; tx < floor.w; tx++) {
         const tile = floor.grid[ty][tx];
         const x = tx * TILE, y = ty * TILE;
+        if(floor.realmId==='meadow'){
+          const hash=(tx*31+ty*17)&7;
+          if(tile===0){
+            fill(hash<4?'#175187':'#1b5a94',x,y,TILE,TILE);
+            if(floor.grid[ty-1]?.[tx]>0){fill('#8a6b42',x,y,TILE,5);fill('#5bc0eb',x,y+5,TILE,2);fill('#d9f7ff',x+3,y+7,9,1);}
+            if(floor.grid[ty+1]?.[tx]>0){fill('#2577b5',x,y+TILE-5,TILE,5);fill('#d9f7ff',x+6,y+TILE-4,9,1);}
+            if(floor.grid[ty]?.[tx-1]>0)fill('#5bc0eb',x,y,3,TILE);
+            if(floor.grid[ty]?.[tx+1]>0)fill('#2577b5',x+TILE-3,y,3,TILE);
+            if(hash<3){fill('#8ce0ff',x+5+hash*2,y+12,7,1);fill('#5bc0eb',x+8,y+15,4,1);}
+          }else{
+            fill(hash<4?'#3d8f44':'#469e4d',x,y,TILE,TILE);
+            if(floor.grid[ty-1]?.[tx]===0)fill('#70c763',x,y,TILE,2);
+            if(floor.grid[ty+1]?.[tx]===0)fill('#246b36',x,y+TILE-3,TILE,3);
+            if(floor.grid[ty]?.[tx-1]===0)fill('#70c763',x,y,2,TILE);
+            if(floor.grid[ty]?.[tx+1]===0)fill('#246b36',x+TILE-2,y,2,TILE);
+            if(tile===1&&hash<3){fill('#276d37',x+6,y+15,1,3);fill('#f5f7df',x+4,y+12,5,2);fill('#ffe678',x+6,y+11,1,4);}
+            if(tile===2){fill('#6e6c61',x+1,y+1,TILE-2,TILE-2);fill('#a8a596',x+2,y+2,9,20);fill('#cfcbb8',x+12,y+2,10,9);fill('#a8a596',x+12,y+12,10,10);fill('#69935d',x+3,y+19,3,2);}
+            if(tile===3){fill('#354b3c',x+3,y+4,18,19);fill('#738474',x+4,y+2,16,19);fill('#b7c8a4',x+5,y+2,14,4);fill('#3a5443',x+6,y+7,12,10);fill('#e8b33c',x+8,y+10,8,2);fill('#82a36d',x+4,y+18,5,2);}
+          }
+          continue;
+        }
         if (tile === T.WALL) {
           if (floor.grid[ty + 1]?.[tx] !== undefined && floor.grid[ty + 1][tx] !== T.WALL) {
             fill(tavern ? '#4a2e20' : (pal.wallFace || pal.wall), x, y, TILE, TILE);
@@ -513,7 +534,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   }
 
   function drawTiles(floor, time, escape, theme) {
-    const pal = floor.depth === 0 ? null : getFloorPalette(theme, floor.depth);
+    const pal = floor.depth === 0 || floor.daylight ? null : getFloorPalette(theme, floor.depth);
     if (floor !== terrainFloor || pal !== terrainPalette) paintTerrain(floor, pal);
     ctx.drawImage(terrain, 0, 0);
 
@@ -556,6 +577,14 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
 
   function drawScenery(game) {
     const { curFloor: floor, time } = game;
+    if(floor.portal&&!floor.portal.cleared){const p=floor.portal;circle('#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
+    if(floor.returnPortal){const p=floor.returnPortal;circle('#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
+    if(floor.shrine&&!floor.shrine.opened){const p=floor.shrine;circle(p.locked?'#21633250':'#ffe67838',p.x,p.y,13);drawSprite(p.sprite,p.x,p.y,16,16);if(p.locked){rect('#216332',p.x-7,p.y-2,14,2);rect('#3ca84e',p.x-5,p.y-5,2,9);}}
+    if(floor.realmId==='meadow')for(let i=0;i<floor.plates.length;i++){
+      const p=floor.plates[i],x=p.tx*TILE,y=p.ty*TILE,t=floor.totems[p.totemIdx];
+      rect('#56594c',x+4,y+5,16,14);outline(p.windup>0?'#ffe27a':'#d5c791',x+4,y+5,16,14);rect(p.windup>0?'#ff4757':'#9b987e',x+7,y+8,10,8);
+      if(p.windup>0){rect('#ff4757',t.tx*TILE+8,t.ty*TILE+10,8,2);ctx.strokeStyle='#ff475788';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(t.tx*TILE+12,t.ty*TILE+12);ctx.lineTo((t.tx+t.dx*8)*TILE+12,(t.ty+t.dy*6)*TILE+12);ctx.stroke();}
+    }
     if(floor.crownStairs) {
       if(isWearingLegendaryCrown(game.player))circle('#ffd84d20',floor.crownStairs.x,floor.crownStairs.y,21);
       drawSprite(isWearingLegendaryCrown(game.player)?'tile_crown_stairs_open':'tile_crown_stairs_locked',floor.crownStairs.x,floor.crownStairs.y,32,32);
@@ -915,6 +944,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         ctx.fillText(enemy.invaderName, enemy.x, enemy.y - s / 2 - 8);
         ctx.restore();
       }
+      if(enemy.isEnt)for(let i=0;i<(enemy.ironbark||0);i++){const x=enemy.x-6+i*7,y=enemy.y-s/2-12;rect('#463719',x,y,5,4);outline('#ffd452',x,y,5,4);}
       if (enemy.hp < enemy.maxHp || enemy.isInvader) {
         const w = Math.max(14, s);
         rect('#1a0c12', enemy.x - w / 2, enemy.y - s / 2 - 5, w, 3);
@@ -949,6 +979,13 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       circle('#5af5ff59', x, y, 9);
       drawSprite('cat_tux', x, y, 14);
       ctx.restore();
+    }
+    if(p.hangoverShield)circle('rgba(218, 165, 64, 0.22)',playerX+Math.sin(time*5),playerY+1,10);
+    if((p.sunlitDewCharges||0)>0){
+      ctx.save();ctx.globalAlpha=.24+.08*Math.sin(time*6);circle('#4ad4ff',playerX,playerY,12+Math.sin(time*4)*1.2);ctx.restore();
+      circle('rgba(255, 245, 184, 0.24)',playerX,playerY,8.5);
+      const dx=Math.cos(time*2.6)*10,dy=Math.sin(time*2.6)*10;
+      rect('#b8f5ff',Math.floor(playerX+dx)-1,Math.floor(playerY+dy)-1,2,2);rect('#ffe678',Math.floor(playerX-dx)-1,Math.floor(playerY-dy)-1,2,2);
     }
     if (p.poisonTimer > 0) circle('#6eff5440', playerX, playerY + 2, 10 + Math.sin(time * 10) * 1.5);
     if (isRollerProtected(p)) circle('rgba(72, 245, 255, 0.20)', playerX, playerY+1, 11.5+Math.sin(time*18)*1.2);
@@ -1162,7 +1199,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.save();
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
-      if(shot.kind==='spectralCud'){rect('#54ff9f',-10,-1,5,2);ctx.drawImage(SPRITES.proj_cud,-6,-4.5,12,9);
+      if(shot.isSunDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
+      } else if(shot.kind==='spectralCud'){rect('#54ff9f',-10,-1,5,2);ctx.drawImage(SPRITES.proj_cud,-6,-4.5,12,9);
       } else if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
       } else if (shot.kind === 'arrow' || shot.kind === 'bolt' || shot.kind === 'invaderShot') {
         rect(shot.color, -6, -1.5, 12, 3);
@@ -1250,6 +1288,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (nightvision) lamp = Math.max(lamp, 280);
     if (p.weaponMods?.[p.weapons[p.activeSlot]]==='hollow') lamp *= .82;
     if(p.pourId==='black_bile'&&floor.depth===1)lamp*=.80;
+    if(p.hasSunlitDew)lamp*=SUNLIT_DEW_PASSIVE.lampMult;
     if (!reducedMotion.matches) lamp += Math.sin(time * 13) * 2.5;
     glow(playerX, playerY, lamp);
     if(floor.crownStairs&&isWearingLegendaryCrown(p))glow(floor.crownStairs.x,floor.crownStairs.y,60,.75);
@@ -1461,7 +1500,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (!width || !height) return;
     zoom = clamp(Math.min(width, height) / 240, 1.35, 2.75) * 100 / fieldOfView;
     const f = game.curFloor;
-    rect('#07050a', 0, 0, width, height);
+    rect(f?.daylight?'#154a7d':'#07050a', 0, 0, width, height);
     if (!f || !game.player) return;
     const shake = game.mode === 'play' && !reducedMotion.matches ? game.shake : 0;
     const x = Math.floor(width / 2 + rand(-shake, shake));
@@ -1488,10 +1527,12 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     drawEffects(game);
     ctx.restore();
 
-    drawLighting(game, wx => x + (wx - camX) * zoom, wy => y + (wy - camY) * zoom, playerX, playerY);
-    drawNightvisionEffect(game, x, y, camX, camY);
+    if(!f.daylight){
+      drawLighting(game, wx => x + (wx - camX) * zoom, wy => y + (wy - camY) * zoom, playerX, playerY);
+      drawNightvisionEffect(game, x, y, camX, camY);
+    }
     if (game.mode === 'play') {
-      if (compassArrows) drawCompass(game);
+      if (compassArrows && !f.isPocket) drawCompass(game);
       drawGlitchEffect(game);
       drawGravelordBar(game);
     }

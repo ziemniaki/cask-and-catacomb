@@ -62,6 +62,18 @@ export function defineSprites(sprite) {
     '.....o..o.....', '..............'
   ]);
 
+  const entPal={o:'#10140e',b:'#694326',l:'#946239',d:'#3d2414',g:'#3ca84e',f:'#82eb78',m:'#216332',e:'#ffcf40',c:'#54ff9f'};
+  const entRows0=['....oofggfoo....','...ofgggggmmo...','..ooogmmgmmboo..','..obllbbbbllbo..','..obdebbbbdebo..','.ooobbdccdbbooo.','ogbobblbblbbobgo','og.obbdbbdbbo.go','ob.obblbblbbo.bo','oboobbdbbdbboobo','.oo.oodbbdoo.oo.','....obdoodbo....','...oobdoodboo...','...ooo....ooo...','................','................'];
+  sprite('en_ent',entPal,entRows0);sprite('en_ent0',entPal,entRows0);
+  sprite('en_ent1',entPal,['................','....oofggfoo....','...ofgggggmmo...','..ooogmmgmmboo..','..obllbbbbllbo..','..obdebbbbdebo..','.ooobbdccdbbooo.','ogbobblbblbbobgo','og.obbdbbdbbo.go','ob.obblbblbbo.bo','oboobbdbbdbboobo','.oo.oodbbdoo.oo.','...oobdo.obdo...','...ooo....oooo..','................','................']);
+  const uniPal={o:'#181421',w:'#f5f7fa',s:'#c3cde0',m:'#91b8e8',h:'#ffffff',g:'#ffd452',y:'#fff5b8',e:'#ff2b45'};
+  const uniRows0=['.............yy.','............ogy.','...........oggo.','........ooogwo..','.......ommwwwoo.','......ommwwewwwo','.....omwwwwsssoo','..oo.mwwwwwwwso.','.ommowhwwwwwwso.','.om.owwwwwwwwso.','..o.ossssssssso.','....owso...owso.','....osgo...osgo.','....ooo....ooo..','................','................'];
+  sprite('en_unicorn',uniPal,uniRows0);sprite('en_unicorn0',uniPal,uniRows0);
+  sprite('en_unicorn1',uniPal,['................','.............yy.','............ogy.','...........oggo.','........ooogwo..','.......ommwwwoo.','......ommwwewwwo','.oo..omwwwwsssoo','omm.omwwwwwwwso.','.o..owhwwwwwwso.','....ossssssssso.','...owso.....owso','...osgo.....osgo','...ooo......ooo.','................','................']);
+  sprite('prop_portal_meadow',{o:'#121821',s:'#6d7873',g:'#3ea651',b:'#38a8f0',l:'#9ee8ff',y:'#ffe678',w:'#ffffff'},['....oooooooo....','...osgssssgso...','..osgbbbbbbgso..','..osbllwwllbso..','..osblwywllbso..','..osbblyylbbso..','..osbbgyygbbso..','..osbggggggbso..','..osgssssssgso..','..ossggggggsso..','...oooooooooo...','................','................','................','................','................']);
+  sprite('prop_shrine_meadow',{o:'#161412',g:'#e8b33c',l:'#fff099',d:'#946218',w:'#a67443',e:'#38b552',c:'#5ef2ff'},['................','................','...oooooooooo...','..ogllllllllgo..','..ogwwgeegwwgo..','..oggggggggggo..','..ogddgccgddgo..','..ogwwewwewwgo..','..ogwwwwwwwwgo..','..ogddddddddgo..','..ooggggggggoo..','...oooooooooo...','................','................','................','................']);
+  sprite('item_dew',{o:'#0f1c29',c:'#4ad4ff',l:'#b8f5ff',w:'#ffffff',b:'#1c7db8',g:'#ffd452',e:'#42cc65'},['................','.......oo.......','......oggo......','.....oeggeo.....','......occo......','.....oclcco.....','....oclwlcco....','...oclwwlcbco...','...oclclccbco...','...occcccbbco...','...ocbbbccbco...','....obbbbbbo....','.....oooooo.....','................','................','................']);
+  sprite('ui_portal',{w:'#f5f2eb'},['................','................','.....wwwwww.....','...wwwwwwwwww...','...ww......ww...','..ww...ww...ww..','..ww..w..w..ww..','..ww..w..w..ww..','..ww...ww...ww..','..ww........ww..','..ww........ww..','..wwwwwwwwwwww..','..wwwwwwwwwwww..','................','................','................']);
   sprite('item_pour_tankard', {
     o: '#140c0a', m: '#6c7582', l: '#a8b4c4', d: '#3f4652',
     r: '#a81c2e', f: '#e35d6e', g: '#d9a441'

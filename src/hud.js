@@ -1,8 +1,8 @@
-import { spriteIcon, setSpriteImage } from './item-icons.js?v=89';
-import { attackBlocked, dashRestricted } from './combat.js?v=100';
+import { spriteIcon, setSpriteImage } from './item-icons.js?v=90';
+import { attackBlocked, dashRestricted } from './combat.js?v=101';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=34';
+} from './content.js?v=35';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -100,6 +100,20 @@ export function bindHud(game, ui) {
       if (ui.soulSlot.getAttribute('data-soul') !== name && typeof document !== 'undefined') {
         ui.soulSlot.replaceChildren(...(soul ? [spriteIcon('item_soul', name)] : []));
         ui.soulSlot.setAttribute('data-soul', name);
+      }
+    }
+    if(ui.dewSlot){
+      const slot=ui.dewSlot,active=(player.sunlitDewCharges||0)>0;
+      slot.hidden=!player.hasSunlitDew;
+      const state=player.hasSunlitDew?(active?'active':'spent'):'';
+      if(slot.getAttribute('data-dew')!==state&&typeof document!=='undefined'){
+        slot.replaceChildren();slot.setAttribute('data-dew',state);
+        if(state){
+          slot.title=active?'SUNLIT DEW — 1-Hit Barrier Active + Permanent: +20% Light, +8% Spd, +1 Atk':'SUNLIT DEW (Relic Bonus Active) — Permanent: +20% Light, +8% Spd, +1 Atk';
+          slot.append(spriteIcon('item_dew',slot.title));slot.style.opacity=active?'1':'0.72';
+          slot.style.border=active?'1px solid #9ee8ff':'1px solid transparent';
+          if(active){const badge=document.createElement('span');badge.className='hud-item-level';badge.textContent='1';slot.append(badge);}
+        }
       }
     }
     ui.buffBanner.style.display = player.buff ? 'flex' : 'none';

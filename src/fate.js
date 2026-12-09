@@ -1,5 +1,6 @@
 // The killing attack takes precedence over the creature's contact attack.
 const contact = {
+  ent:'Splintered', unicorn:'Impaled',
   goldrat: 'Outwitted',
   invader: 'Vanquished',
   thief: 'Ambushed', bat: 'Bitten', zombie: 'Clawed', skeleton: 'Battered',
@@ -13,7 +14,7 @@ const contact = {
 
 const attacks = {
   invaderShot: 'Felled', invaderSlash: 'Cut down',
-  bolt: 'Pinned', bone: 'Pelted', skull: 'Frozen', homing: 'Hexed',
+  sunDart:'Skewered', bolt: 'Pinned', bone: 'Pelted', skull: 'Frozen', homing: 'Hexed',
   voidOrb: 'Consumed', venom: 'Envenomed', acid: 'Dissolved', poison: 'Poisoned',
   hex: 'Hexed', grapple: 'Crushed', smash: 'Flattened', mine: 'Blasted'
 };

@@ -1,3 +1,19 @@
+export const MEADOW_PORTAL_MIN_FLOOR = 2;
+export const MEADOW_PORTAL_MAX_FLOOR = 3;
+export const MEADOW_PORTAL_CHANCE = 0.85;
+export const SUNLIT_DEW_CHARGES = 1;
+export const SUNLIT_DEW_PASSIVE = { lampMult: 1.20, speedMult: 1.08, bonusAtk: 1.0 };
+
+export function rollMeadowTargetFloor(chanceRoll = Math.random(), floorRoll = Math.random()) {
+  if (chanceRoll >= MEADOW_PORTAL_CHANCE) return null;
+  const span = MEADOW_PORTAL_MAX_FLOOR - MEADOW_PORTAL_MIN_FLOOR + 1;
+  return MEADOW_PORTAL_MIN_FLOOR + Math.min(span - 1, Math.floor(floorRoll * span));
+}
+
+export function isMovementInverted(player) {
+  return Boolean(player?.buff?.id === 'drunk' || player?.hangoverShield);
+}
+
 export const MAX_ITEM_LEVEL = 6;
 
 export const ITEM_TIERS = [
@@ -549,6 +565,8 @@ export function rollDungeonTheme() {
 }
 
 export const ENEMY_TYPES = {
+  ent: {name:'Barkbound Ent',sprite:'en_ent0',hp:22,spd:44,dmg:2,coins:65,ai:'knight',size:17,minFloor:99,specialOnly:true,isEnt:true,knockResist:.75},
+  unicorn: {name:'Feral Unicorn',sprite:'en_unicorn0',hp:14,spd:112,dmg:1,coins:40,ai:'wolf',size:15,minFloor:99,specialOnly:true,isUnicorn:true,knockResist:.25},
   goldrat: { name: 'Gilded Rat', sprite: 'en_goldrat0', hp: 7, spd: 118, dmg: 0, coins: 0, ai: 'goldrat', size: 13, minFloor: 99, specialOnly: true, isGoldRat: true, knockResist: .1 },
   invader: { name: 'Dark Spirit', sprite: 'en_invader0', hp: 24, spd: 86, dmg: 2, coins: 0, ai: 'invader', size: 16, minFloor: 99, specialOnly: true, isInvader: true, knockResist: 0.35 },
   "thief": {
@@ -1160,7 +1178,7 @@ export function weaponDisplayName(weaponId, modId=null) {
 export const HOUSE_POUR_SPRITES = ['item_pour_tankard', 'item_pour_bottle', 'item_pour_chalice', 'item_pour_dram'];
 export const HOUSE_POURS = [
   {id:'rotgut',name:'ROTGUT',line:'Tastes like rust. Swapped your sword for something meaner.'},
-  {id:'hair_dog',name:'HAIR OF THE DOG',line:'Too numb to die once. 1-hit hangover shield.'},
+  {id:'hair_dog',name:'HAIR OF THE DOG',line:'Too hammered to die once. 1-hit hangover shield, but controls are inverted until it breaks.'},
   {id:'worm',name:'BOTTOM WORM',line:"Chewed it. Coughed up someone else's gear."},
   {id:'blood_debt',name:'BLOOD DEBT',line:'+250g now. Floor -1 has 2 extra wardens & a bonus chest.'},
   {id:'rage',name:'FERMENTED RAGE',line:'Floor -1: +2 Attack & 2.2x knockback. Swing wide.'},

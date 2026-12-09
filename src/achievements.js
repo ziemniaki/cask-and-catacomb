@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=34';
+import { WEAPONS } from './content.js?v=35';
 
 export const ACHIEVEMENTS = [
   {
@@ -499,6 +499,8 @@ export const ACHIEVEMENTS = [
   { id: 'osha_violation', title: 'OSHA Violation', tier: 'odd', pts: 450, desc: 'A Legendary Tung bonked a Warden or Boss into retirement.' },
   {id:'bottoms_up',title:'Hair of the Basement',tier:'odd',pts:200,desc:"Drank the Barkeep's suspicious House Pour without asking what was in it."},
   {id:'rat_catcher',title:'Gold-Toothed Vermin',tier:'odd',pts:350,desc:'Ran down a panicked Gilded Cellar Rat before it vanished into the floorboards.'},
+  {id:'meadow_cracker',title:'Timber & Thorns',tier:'odd',pts:350,desc:"Shattered the Barkbound Ent's Ironbark with stone darts and claimed the Sunlit Shrine."},
+  {id:'unicorn_skewer',title:'Mythbuster',tier:'odd',pts:300,desc:'Skewered a Feral Unicorn with a Sun-Thorn Dart in the Sunlit Clearing.'},
   {id:'tab_settled',title:'Cold Revenge, Warm Ale',tier:'odd',pts:300,desc:'Returned to your own chalk outline and drank off the Unpaid Tab.'},
   { id: 'card_counter', title: 'Card Counter', tier: 'odd', pts: 350, desc: 'Dodged three hits in a row with the Clover Bow without getting scratched.' },
   { id: 'house_always_wins', title: 'House Always Wins', tier: 'odd', pts: 500, desc: 'Cleared Floor -10 in Nightmare mode wearing the Clover Bow.' },
@@ -575,6 +577,8 @@ export function recordAchievementEvent(game, event, data = {}) {
       if((e.isFloorBoss||e.isGravelord||e.type==='lich'||e.sovereignGuard)&&p.hp===1)unlock('one_hp_feat');
       break;
     }
+    case 'meadowCleared':unlock('meadow_cracker');break;
+    case 'unicornSkewer':unlock('unicorn_skewer');break;
     case 'housePour':unlock('bottoms_up');break;
     case 'goldRatSlain':unlock('rat_catcher');break;
     case 'tabSettled':unlock('tab_settled');break;

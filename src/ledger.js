@@ -1,10 +1,10 @@
-import { cacheInvaderRuns } from './invaders.js?v=5';
+import { cacheInvaderRuns } from './invaders.js?v=6';
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=36';
+import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=37';
 import { lootLocker } from './lootlocker-config.js';
-import { fetchRunPage, submitRun } from './lootlocker.js?v=36';
-import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=34';
-import { gearIcon, spriteIcon } from './item-icons.js?v=89';
+import { fetchRunPage, submitRun } from './lootlocker.js?v=37';
+import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=35';
+import { gearIcon, spriteIcon } from './item-icons.js?v=90';
 import { compactGold, pick } from './util.js?v=27';
 
 const NAME_KEY = 'cask_catacomb_name_v1';
