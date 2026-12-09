@@ -1,6 +1,6 @@
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { getHighScore, updateHighScore, getRunAchievementPoints, loadSavedAchievements } from './achievements.js?v=35';
-import { SFX } from './audio.js?v=33';
+import { getHighScore, updateHighScore, getRunAchievementPoints, loadSavedAchievements } from './achievements.js?v=36';
+import { SFX } from './audio.js?v=34';
 const COLORS={base:'#e8cc8e',silver:'#cfd9e8',gold:'#ffd84d',odd:'#7be89c'};
 export function createAchievementUI(game, bindings = () => defaultKeys) {
   if(typeof document==='undefined')return {notify(){},reset(){},showEnd(){}};

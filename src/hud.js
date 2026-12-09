@@ -1,8 +1,8 @@
-import { spriteIcon, setSpriteImage } from './item-icons.js?v=90';
-import { attackBlocked, dashRestricted } from './combat.js?v=101';
+import { spriteIcon, setSpriteImage } from './item-icons.js?v=91';
+import { attackBlocked, dashRestricted } from './combat.js?v=102';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=35';
+} from './content.js?v=36';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};
@@ -116,6 +116,18 @@ export function bindHud(game, ui) {
         }
       }
     }
+    if(ui.vaultRelicSlot){
+      const slot=ui.vaultRelicSlot,active=(player.vaultAegisCharges||0)>0,state=player.hasVaultRelic?(active?'active':'spent'):'';
+      slot.hidden=!player.hasVaultRelic;
+      if(slot.getAttribute('data-aegis')!==state&&typeof document!=='undefined'){
+        slot.setAttribute('data-aegis',state);slot.replaceChildren();
+        if(state){slot.title=(active?'GILDED AEGIS — 1-Hit Barrier Active':'GILDED AEGIS (Relic Bonus Active)')+' — Permanent: +15% Gold, +10% Crit, +1 Atk';
+          slot.append(spriteIcon('item_vaultrelic',slot.title));slot.style.opacity=active?'1':'0.72';slot.style.border=active?'1px solid #ffd452':'1px solid transparent';
+          if(active){const badge=document.createElement('span');badge.className='hud-item-level';badge.textContent='1';slot.append(badge);}}
+      }
+    }
+    if(ui.vaultKeySlot){const held=game.curFloor.realmId==='vault'&&game.curFloor.hasVaultKey&&game.curFloor.gates[1].closed;
+      showCarriedItem(ui.vaultKeySlot,'Brass Key',held&&{name:'Brass Key',sprite:'item_vaultkey'});}
     ui.buffBanner.style.display = player.buff ? 'flex' : 'none';
     if (player.buff) ui.buffName.textContent = player.buff.name;
     updateMeters();

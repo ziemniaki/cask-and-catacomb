@@ -185,6 +185,9 @@ export const SFX = {
     this.tone('sine', 82.4, 61.7, 1.4, 0.09, 0.12);
     this.tone('sine', 1568, 784, 0.7, 0.06, 0.15);
   },
+  grateSlam(){this.noise(.10,.14,180,900);this.tone('square',110,62,.14,.12);},
+  spikeSnap(){this.noise(.05,.09,1400,4200);this.tone('triangle',620,260,.06,.08);},
+  aegisShatter(){this.tone('triangle',880,1320,.10,.12);this.tone('sine',660,440,.14,.10,.04);},
   portalWarp(){this.tone('sine',330,660,.14,.10);this.tone('triangle',495,990,.16,.09,.05);},
   plateClick(){this.noise(.03,.09,700,2200);this.tone('square',240,160,.04,.08);},
   dartFire(){this.noise(.05,.08,1200,4000);this.tone('sawtooth',780,320,.07,.08);},

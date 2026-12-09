@@ -1,7 +1,7 @@
-import { WEAPONS, HEADGEAR, SHOES } from './content.js?v=35';
-import { fetchRunPage } from './lootlocker.js?v=37';
+import { WEAPONS, HEADGEAR, SHOES } from './content.js?v=36';
+import { fetchRunPage } from './lootlocker.js?v=38';
 import { lootLocker } from './lootlocker-config.js';
-import { compareRuns, validRun } from './ranking.js?v=37';
+import { compareRuns, validRun } from './ranking.js?v=38';
 import { pick } from './util.js?v=26';
 
 const CACHE_KEY = 'cask_catacomb_invaders_v1';

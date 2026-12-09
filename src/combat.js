@@ -1,13 +1,13 @@
-import { pickInvaderProfile } from './invaders.js?v=6';
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=9';
-import { recordAchievementEvent } from './achievements.js?v=35';
-import { SFX } from './audio.js?v=33';
-import { SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=35';
+import { pickInvaderProfile } from './invaders.js?v=7';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=10';
+import { recordAchievementEvent } from './achievements.js?v=36';
+import { SFX } from './audio.js?v=34';
+import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
-  T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
+  setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=94';
+} from './world.js?v=95';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -107,7 +107,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function damagePlayer(amount, source = null, backfire = false, cause = 'other') {
     const p = game.player;
     if (game.mode !== 'play' || (!backfire && (p.invuln > 0 || p.dashTime > 0 || protectedOnArrival()))) return false;
-    if (amount <= 0 || p.buff?.id === 'phase' || ((p.headgear === 'clover' || p.hangoverShield || (p.sunlitDewCharges||0)>0) && p.invuln > 0)) return false;
+    if (amount <= 0 || p.buff?.id === 'phase' || ((p.headgear === 'clover' || p.hangoverShield || (p.sunlitDewCharges||0)>0 || (p.vaultAegisCharges||0)>0) && p.invuln > 0)) return false;
     if (p.hangoverShield && !source?.bypassGamble) {
       p.hangoverShield = false;
       p.invuln = Math.max(p.invuln || 0, 0.75);
@@ -126,6 +126,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       floatText(p.x, p.y - 18, 'DEW SHATTER!', '#9ee8ff');
       refreshHud();
       return false;
+    }
+    if ((p.vaultAegisCharges||0)>0 && !source?.bypassGamble) {
+      p.vaultAegisCharges--;p.invuln=Math.max(p.invuln||0,.75);SFX.aegisShatter();
+      particles(p.x,p.y,'#ffd452',10,95);particles(p.x,p.y,'#ff9d3b',6,80);
+      floatText(p.x,p.y-18,'AEGIS SHATTER!','#ffe678');refreshHud();return false;
     }
     const gambleEligible = p.headgear === 'clover' && !source?.bypassGamble;
     if (gambleEligible) {
@@ -286,6 +291,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const p = game.player;
     const killGoldMult=weaponId&&['weapon','spectralCud','ghostraffeGulp'].includes(cause)?getWeaponStats(p,weaponId).greedyGold||1:1;
     recordAchievementEvent(game, 'enemyKill', {enemy, cause, weaponId});
+    if(f.realmId==='vault'&&f.ambushActive&&!f.ambushCleared){
+      let alive=false;for(let i=0;i<f.enemies.length;i++)if(f.enemies[i].isAmbushMob&&f.enemies[i].hp>0){alive=true;break;}
+      if(!alive){f.ambushActive=false;f.ambushCleared=true;setPocketGate(f,f.gates[0],false);
+        for(const rs of f.rhythmicSlits)rs.windup=0;SFX.victory();particles(180,132,'#ffd452',12,95);
+        toast('AMBUSH BROKEN','The iron grates lift. Use the Brass Key on the gilded gate.');}
+    }
     if (p.grabbedBy === enemy) {
       recordAchievementEvent(game, 'bearhugEscape');
       p.grabbedBy = null;
@@ -409,7 +420,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function damageEnemy(enemy, amount, kx = 0, ky = 0, crit = false, burn = 0, isDot = false, playerAttack = true, cause = playerAttack ? 'weapon' : 'other', weaponId = activeWeapon(game.player).id, opts = null) {
     if (enemy.hp <= 0) return false;
-    if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause='sunDart';weaponId=null;}
+    if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause=opts.fromTrap?'trap':'sunDart';weaponId=null;}
     if(enemy.isEnt){
       if((enemy.ironbark||0)>0){
         if(!opts?.fromSunDart){SFX.plateClick();particles(enemy.x,enemy.y,'#946239',5,50);floatText(enemy.x,enemy.y-18,'THUNK! 0','#d9cfa9');return false;}
@@ -430,7 +441,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const soulBonus = playerAttack && game.invaderSoul ? 1.5 : 0;
     const spiceBonus=playerAttack?((game.player.grudgeTimer||0)>0?2:0)+(game.player.pourId==='rage'&&game.curFloor.depth===1?2:0):0;
     if(playerAttack&&game.player.pourId==='rage'&&game.curFloor.depth===1){kx*=2.2;ky*=2.2;}
-    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus + (playerAttack&&game.player.hasSunlitDew?SUNLIT_DEW_PASSIVE.bonusAtk:0)) * 10) / 10);
+    const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus + (playerAttack&&game.player.hasSunlitDew?SUNLIT_DEW_PASSIVE.bonusAtk:0) + (playerAttack&&game.player.hasVaultRelic?VAULT_RELIC_PASSIVE.bonusAtk:0)) * 10) / 10);
     enemy.hp -= damage;
     if (!isDot) enemy.hurtFlash = opts?.fromSunDart && enemy.isEnt ? 0.25 : 0.14;
     if (burn > 0) { enemy.burnT = Math.max(enemy.burnT, burn); enemy.burnWeaponId = weaponId; }
@@ -484,7 +495,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const p = game.player, f = game.curFloor;
     if (game.mode !== 'play' || game.paused || p.shoes !== 'jordans' || p.dashTime <= 0) return;
     const j = jordanStats(p), dx = p.x-prevX, dy = p.y-prevY;
-    let chance = 0.08 + j.crit + cloverCritBonus(p);
+    let chance = 0.08 + j.crit + cloverCritBonus(p) + vaultCritBonus(p);
     if (p.headgear === 'hood') { const l=itemLevel(p,'hood'); chance += l>=6 ? 0.15 : l>=4 ? 0.10 : 0; }
     if (p.headgear === 'hat') { const l=itemLevel(p,'hat'); chance += l>=6 ? 0.22 : l>=5 ? 0.15 : 0.08; }
     if (p.buff?.id === 'luck') chance += 0.12;
@@ -1102,7 +1113,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const multiplier = p.buff?.id === 'berserk' ? 2 : 1;
     const jackpot = (p.gambleCritTimer || 0) > 0;
     if (jackpot) { p.gambleCritTimer = 0; floatText(p.x, p.y - 24, 'JACKPOT CRIT!', '#ffe375'); }
-    let chance = (w.crit || 0.08) + cloverCritBonus(p);
+    let chance = (w.crit || 0.08) + cloverCritBonus(p) + vaultCritBonus(p);
     if (p.headgear === 'hat') {
       const hl = itemLevel(p, 'hat');
       chance += hl >= 6 ? 0.22 : hl >= 5 ? 0.15 : 0.08;
@@ -2225,6 +2236,36 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return false;
   }
 
+  function fireVaultDart(slit) {
+    game.projectiles.push({kind:'vaultDart',isVaultDart:true,hitsPlayer:true,hitsEnemies:true,
+      x:slit.tx*TILE+12+slit.dx*12.5,y:slit.ty*TILE+12+slit.dy*12.5,
+      vx:slit.dx*285,vy:slit.dy*285,dmg:12,life:1.5,color:'#ffd452'});SFX.dartFire();
+  }
+  function updateVaultTraps(dt) {
+    const f=game.curFloor,p=game.player;
+    if(game.paused||game.mode!=='play'||f?.realmId!=='vault')return;
+    for(const plate of f.plates){
+      plate.cooldown=Math.max(0,plate.cooldown-dt);
+      if(plate.windup>0){plate.windup-=dt;if(plate.windup<=0)fireVaultDart(f.slits[plate.slitIdx]);}
+      else if(plate.cooldown<=0&&Math.hypot(p.x-(plate.tx*TILE+12),p.y-(plate.ty*TILE+12))<13){plate.windup=.35;plate.cooldown=1.6;SFX.plateClick();}
+    }
+    if(!f.vaultKey.taken&&Math.hypot(p.x-f.vaultKey.x,p.y-f.vaultKey.y)<15){
+      f.vaultKey.taken=true;f.hasVaultKey=true;f.ambushActive=true;setPocketGate(f,f.gates[0],true);
+      SFX.grateSlam();game.shake=Math.max(game.shake||0,6);toast('TRAP SPRUNG!','The iron grates slam shut — survive the crypt ambush!');floatText(p.x,p.y-18,'BRASS KEY!','#ffd452');
+      for(const pos of f.ambushAlcoves){const e=makeEnemy('skeleton',pos,f.sourceDepth);Object.assign(e,{hp:Math.max(4,3+f.sourceDepth),maxHp:Math.max(4,3+f.sourceDepth),spd:105,isAmbushMob:true,isInitial:false,isFloorBoss:false});f.enemies.push(e);}refreshHud();
+    }
+    if(f.ambushActive&&!f.ambushCleared)for(const rs of f.rhythmicSlits){
+      if(rs.windup>0){rs.windup-=dt;if(rs.windup<=0){fireVaultDart(rs);rs.timer=2.4;}}
+      else if((rs.timer-=dt)<=0){rs.windup=.45;SFX.plateClick();}
+    }
+    const before=f.spikeTime||0;f.spikeTime=before+dt;
+    for(let i=0;i<f.spikes.length;i++){
+      const spike=f.spikes[i],state=vaultSpikeState(f.spikeTime,spike.phaseOffset);
+      if(i%3===0&&p.x>11*TILE&&state==='up'&&vaultSpikeState(before,spike.phaseOffset)!=='up')SFX.spikeSnap();
+      if(state==='up'&&Math.abs(p.x-(spike.tx*TILE+12))<10&&Math.abs(p.y-(spike.ty*TILE+12))<10)damagePlayer(1,{kind:'vaultSpikes'});
+    }
+  }
+
   function updateMeadowTraps(dt) {
     const f = game.curFloor, p = game.player;
     if (game.paused || game.mode !== 'play' || f?.realmId !== 'meadow') return;
@@ -2263,11 +2304,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const lengthSq = dx * dx + dy * dy;
     const time = lengthSq ? clamp(((p.x - shot.x) * dx + (p.y - shot.y) * dy) / lengthSq, 0, 1) : 0;
     if (pointToSegment(p.x, p.y, shot.x, shot.y, shot.x + dx, shot.y + dy) < 8 && time < best) {
-      damagePlayer(1, { kind: 'sunDart' });
+      damagePlayer(1, { kind: shot.isVaultDart ? 'vaultDart' : 'sunDart' });
       return true;
     }
     if (target) {
-      damageEnemy(target, target.isEnt ? 4 : target.isUnicorn ? 14 : 12, { fromSunDart: true });
+      damageEnemy(target, shot.isVaultDart ? 12 : target.isEnt ? 4 : target.isUnicorn ? 14 : 12, shot.isVaultDart ? {fromTrap:true} : {fromSunDart:true});
       if (target.isUnicorn) {
         floatText(target.x, target.y - 18, 'SKEWERED!', '#ffd452');
         recordAchievementEvent(game, 'unicornSkewer');
@@ -2297,7 +2338,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         continue;
       }
 
-      if(shot.isSunDart){if(updateSunDart(shot,dt))shots.splice(i,1);continue;}
+      if(shot.isSunDart||shot.isVaultDart){if(updateSunDart(shot,dt))shots.splice(i,1);continue;}
       if (shot.kind === 'homing' || shot.kind === 'voidOrb') {
         const turnRate = shot.kind === 'voidOrb' ? 1.55 : 2.2;
         const heading = Math.atan2(shot.vy, shot.vx);
@@ -2418,5 +2459,5 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  return { updateMeadowTraps, updateInvasion, updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
+  return { updateVaultTraps, updateMeadowTraps, updateInvasion, updateTungs, attack, dash, dashStrike, smashPropsAlong, damageEnemy, damagePlayer, updateEnemies, updateProjectiles, updateHexes, updateMines, updateVines, updateGravelord, updateBlightTiles, updateEmberVents };
 }

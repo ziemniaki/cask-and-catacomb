@@ -1,3 +1,17 @@
+export const VAULT_PORTAL_MIN_FLOOR = 2;
+export const VAULT_PORTAL_MAX_FLOOR = 3;
+export const VAULT_PORTAL_CHANCE = 0.85;
+export const VAULT_AEGIS_CHARGES = 1;
+export const VAULT_RELIC_PASSIVE = { goldMult: 0.15, critBonus: 0.10, bonusAtk: 1.0, normalMaxHp: 1 };
+export function rollVaultTargetFloor(chanceRoll = Math.random(), floorRoll = Math.random()) {
+  if (chanceRoll >= VAULT_PORTAL_CHANCE) return null;
+  return VAULT_PORTAL_MIN_FLOOR + Math.min(VAULT_PORTAL_MAX_FLOOR - VAULT_PORTAL_MIN_FLOOR, Math.floor(floorRoll * (VAULT_PORTAL_MAX_FLOOR - VAULT_PORTAL_MIN_FLOOR + 1)));
+}
+export function vaultSpikeState(time, offset = 0) {
+  const t = (time + offset) % 2.4;
+  return t < 1.2 ? 'down' : t < 1.65 ? 'warn' : 'up';
+}
+export function vaultCritBonus(player) { return player?.hasVaultRelic ? VAULT_RELIC_PASSIVE.critBonus : 0; }
 export const MEADOW_PORTAL_MIN_FLOOR = 2;
 export const MEADOW_PORTAL_MAX_FLOOR = 3;
 export const MEADOW_PORTAL_CHANCE = 0.85;
@@ -1007,7 +1021,7 @@ export function playerLuck(player) {
   return luck;
 }
 export function goldMultiplier(player, depth = 0) {
-  let mult = 1;
+  let mult = 1 + (player?.hasVaultRelic ? VAULT_RELIC_PASSIVE.goldMult : 0);
   if (player?.headgear === 'clover') {
     const lvl = itemLevel(player, 'clover');
     mult += lvl >= 5 ? 0.15 : lvl >= 3 ? 0.10 : 0;

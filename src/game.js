@@ -1,26 +1,26 @@
-import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=90';
+import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=91';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=6';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=35';
-import { createAchievementUI } from './ui.js?v=37';
-import { bindHud } from './hud.js?v=108';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=7';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=36';
+import { createAchievementUI } from './ui.js?v=38';
+import { bindHud } from './hud.js?v=109';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
-import { runFate } from './fate.js?v=86';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=110';
-import { SFX } from './audio.js?v=33';
-import { createCombat } from './combat.js?v=101';
+import { runFate } from './fate.js?v=87';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=111';
+import { SFX } from './audio.js?v=34';
+import { createCombat } from './combat.js?v=102';
 import {
-  SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
+  VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=35';
+} from './content.js?v=36';
 import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=102';
-import { buildAllSprites } from './sprites.js?v=33';
+import { createRenderer } from './render.js?v=103';
+import { buildAllSprites } from './sprites.js?v=34';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
-  generateMeadowPocketFloor, createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=94';
+  generateVaultPocketFloor, setPocketGate, generateMeadowPocketFloor, createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
+} from './world.js?v=95';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -28,7 +28,7 @@ const ui = Object.fromEntries([
   'gameCanvas', 'hud', 'touchControls', 'titleOverlay', 'endOverlay', 'endAttackHint',
   'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
-  'soulSlot', 'dewSlot', 'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
+  'soulSlot', 'dewSlot', 'vaultRelicSlot', 'vaultKeySlot', 'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
   'lampPill', 'headPill', 'shoePill', 'crownPill', 'jewelPill', 'sovereignBadge', 'buffBanner', 'buffName',
   'buffFill', 'toastBanner', 'toastTitle', 'toastDesc', 'interactLabel', 'interactKey', 'promptGlyph', 'interactGlyph', 'interactionPrompt', 'btnInteract', 'btnAttack',
   'btnMute', 'game-root', 'btnDash', 'dashCooldownRing', 'attackCooldownRing', 'endTitle', 'endSubtitle', 'endMode', 'endRank', 'endLoadout',
@@ -43,7 +43,7 @@ let activeSince = null;
 let elapsedMs = 0;
 let displayedSeconds = -1;
 const game = {
-  returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(),
+  returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(), vaultTargetFloor: rollVaultTargetFloor(),
   achievements: createAchievementState(),
   playerName, invasionRun: Math.random() < 0.10, invasionFloor: randInt(1, FINAL_DEPTH),
   invasionTriggered: false, invasionDefeated: false, invaderSoul: null,
@@ -243,7 +243,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    hasSunlitDew: false, sunlitDewCharges: 0, weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    hasVaultRelic: false, vaultAegisCharges: 0, hasSunlitDew: false, sunlitDewCharges: 0, weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -272,6 +272,7 @@ function syncMaxHp(p) {
     const sl = itemLevel(p, 'nokia3310');
     bonus += sl >= 5 ? 3 : sl >= 3 ? 2 : 1;
   }
+  if(p.hasVaultRelic)bonus+=VAULT_RELIC_PASSIVE.normalMaxHp;
   bonus += Math.min(MAX_CROWN_JEWELS,p.crownJewels||0);
   p.maxHp = p.ultra ? 1 : BASE_HP + bonus;
   if (p.maxHp > prevMax) p.hp += (p.maxHp - prevMax);
@@ -335,6 +336,7 @@ function returnViaRoyalPortal() {
 
 // Each realm supplies a generator; traversal and suspended effects are shared.
 const POCKET_REALMS = {
+  vault: { generate: generateVaultPocketFloor, title: "THE SMUGGLER'S VAULT", hint: "Watch the flagstones. Steal the Brass Key and outrun the tomb." },
   meadow: {
     generate: generateMeadowPocketFloor,
     title: 'THE SUNLIT CLEARING',
@@ -396,7 +398,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   p.glitchTimer = 0;
   p.poisonGroundT = 0;
   game.maxDepth = Math.max(game.maxDepth, depth);
-  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab, meadowTargetFloor:game.meadowTargetFloor});
+  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab, meadowTargetFloor:game.meadowTargetFloor, vaultTargetFloor:game.vaultTargetFloor});
   const f = game.curFloor = game.floors[depth];
 
   updateDungeonClock();
@@ -563,7 +565,7 @@ function startNewRun() {
     gravelordRun: Math.random() < 0.25, gravelordFloor: randInt(2, 9), gravelordDefeated: false, gravelordAwakened: false, snailConsumed: false, pendingShrine: null,
     invasionRun: Math.random() < 0.10, invasionFloor: randInt(1, FINAL_DEPTH),
     invasionTriggered: false, invasionDefeated: false, invaderSoul: null,
-    returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(),
+    returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(), vaultTargetFloor: rollVaultTargetFloor(),
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
     coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, floors: [], player: createPlayer()
   });
@@ -621,12 +623,16 @@ function findInteraction() {
     const distance = dist(p.x, p.y, point.x, targetY);
     // Prefer a usable action. Within the same priority, keep the closest target.
     if (distance >= range || (available === best?.available && distance >= bestDistance)) return;
-    if (!hasLineOfSight(f, p.x, p.y, point.x, point.interactY ?? targetY)) return;
+    if(type!=='vaultGate' && !hasLineOfSight(f, p.x, p.y, point.x, point.interactY ?? targetY)) return;
     best = { type, ref: point, label, icon, available };
     bestDistance = distance;
   }
-  if (f.portal && !f.portal.cleared) consider('pocketEnter', f.portal, 30, 'Enter Verdant Rift', 'ui_portal');
-  consider('pocketExit', f.returnPortal, 30, 'Return to Dungeon', 'ui_portal');
+  if(f.portals){for(const pt of f.portals)if(!pt.cleared)consider('pocketEnter',pt,30,pt.label,pt.icon);}
+  else if(f.portal&&!f.portal.cleared)consider('pocketEnter',f.portal,30,f.portal.label||'Enter Verdant Rift',f.portal.icon||'ui_portal');
+  consider('pocketExit', f.returnPortal, 30, 'Return to Dungeon', f.realmId==='vault'?'ui_vault_portal':'ui_portal');
+  consider('pocketExit',f.exitPortal,30,'Return to Dungeon','ui_vault_portal');
+  if(f.realmId==='vault'&&f.gates[1].closed){const gate=f.gates[1];consider('vaultGate',gate,32,f.hasVaultKey?'Unlock Brass Gate':'Locked Brass Gate','item_vaultkey');}
+  if(f.vaultChest&&!f.vaultChest.opened)consider('vaultChest',f.vaultChest,32,'Claim Gilded Aegis','item_vaultrelic');
   if (f.shrine && !f.shrine.opened) consider('sunlitShrine', f.shrine, 32, f.shrine.locked ? 'Vine-Sealed Shrine' : 'Claim Sunlit Shrine', 'item_dew');
   const downLabel = f.stairsOpen
     ? 'Descend to −' + (f.depth + 1)
@@ -682,9 +688,9 @@ function updatePrompt() {
   const interaction = game.mode === 'play' && !game.paused ? findInteraction() : null;
   const label = interaction?.label || '';
   const icon = interaction?.icon || 'box';
-  const src = ['ui_pour','ui_portal','item_dew'].includes(icon) ? spriteIconUrl(icon) : './assets/hud/controls/' + icon + '.png?v=2';
+  const src = ['ui_pour','ui_portal','item_dew','ui_vault_portal','item_vaultkey','item_vaultrelic'].includes(icon) ? spriteIconUrl(icon) : './assets/hud/controls/' + icon + '.png?v=2';
   if (ui.interactGlyph.getAttribute('src') !== src) {
-    if(['ui_pour','ui_portal','item_dew'].includes(icon)){setSpriteImage(ui.interactGlyph,icon);setSpriteImage(ui.promptGlyph,icon);}
+    if(['ui_pour','ui_portal','item_dew','ui_vault_portal','item_vaultkey','item_vaultrelic'].includes(icon)){setSpriteImage(ui.interactGlyph,icon);setSpriteImage(ui.promptGlyph,icon);}
     else{ui.interactGlyph.onerror=null;ui.promptGlyph.onerror=null;ui.interactGlyph.setAttribute('src',src);ui.promptGlyph.setAttribute('src',src);}
   }
   const disabled = !interaction?.available || game.time < game.nextInteraction;
@@ -866,6 +872,17 @@ function usePickup(pickup) {
   updatePrompt();
 }
 
+function spawnRelicUpgrade(f,p,point) {
+  const upgrades=[];
+  for(const id of p.weapons)if(id&&itemLevel(p,id)<MAX_ITEM_LEVEL)upgrades.push({kind:'weapon',weaponId:id});
+  if(p.headgear&&itemLevel(p,p.headgear)<MAX_ITEM_LEVEL)upgrades.push({kind:'gear',gearId:p.headgear});
+  if(p.shoes&&itemLevel(p,p.shoes)<MAX_ITEM_LEVEL)upgrades.push({kind:'shoes',shoeId:p.shoes});
+  if(p.lampLevel<MAX_ITEM_LEVEL)upgrades.push({kind:'lamp'});
+  const reward=upgrades.length?pick(upgrades):{kind:'weapon',weaponId:pick(Object.keys(WEAPONS).filter(id=>WEAPONS[id].lootTier==='rare'))};
+  if(!upgrades.length)reward.mod=rollWeaponMod(reward.weaponId,0,100,0);
+  f.pickups.push({...reward,lucky:true,x:point.x-18,y:point.y+12,bob:0});
+}
+
 function interact() {
   if (game.time < game.nextInteraction) return;
   const interaction = findInteraction();
@@ -874,20 +891,27 @@ function interact() {
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
   if(interaction.type==='pocketEnter'){enterPocketRealm(interaction.ref);return;}
   if(interaction.type==='pocketExit'){exitPocketRealm();return;}
+  if(interaction.type==='vaultGate'){
+    if(!f.hasVaultKey){toast('LOCKED BRASS GATE','Needs the Brass Key from the center plinth.');return;}
+    setPocketGate(f,f.gates[1],false);SFX.grateSlam();spawnParticles(348,132,'#ffd452',14,100);
+    toast('VAULT BREACHED',"Time the floor spikes and claim the Smuggler's hoard.");refreshHud();return;
+  }
+  if(interaction.type==='vaultChest'){
+    const chest=f.vaultChest;if(chest.opened)return;chest.opened=true;f.cleared=true;
+    const gold=280+(f.sourceDepth||2)*45;game.coins+=gold;
+    if(!p.hasVaultRelic){p.hasVaultRelic=true;syncMaxHp(p);}
+    p.vaultAegisCharges=VAULT_AEGIS_CHARGES;spawnRelicUpgrade(f,p,chest);
+    SFX.victory();spawnParticles(chest.x,chest.y,'#ffd452',18,120);
+    toast('GILDED AEGIS CLAIMED','+'+gold+'g, glowing 1-hit Aegis barrier & permanent +15% Gold / +10% Crit / +1 Atk!');
+    recordAchievementEvent(game,'vaultCleared',{hasBothRelics:Boolean(p.hasSunlitDew&&p.hasVaultRelic)});refreshHud();updatePrompt();return;
+  }
   if(interaction.type==='sunlitShrine'){
     const shrine=interaction.ref;
     if(shrine.locked){toast('VINE-SEALED SHRINE','Defeat the Meadow Wardens first.');return;}
     if(shrine.opened)return;
     shrine.opened=true;const gold=250+(f.sourceDepth||2)*40;game.coins+=gold;
     p.hasSunlitDew=true;p.sunlitDewCharges=SUNLIT_DEW_CHARGES;
-    const upgrades=[];
-    for(const id of p.weapons)if(id&&itemLevel(p,id)<MAX_ITEM_LEVEL)upgrades.push({kind:'weapon',weaponId:id});
-    if(p.headgear&&itemLevel(p,p.headgear)<MAX_ITEM_LEVEL)upgrades.push({kind:'gear',gearId:p.headgear});
-    if(p.shoes&&itemLevel(p,p.shoes)<MAX_ITEM_LEVEL)upgrades.push({kind:'shoes',shoeId:p.shoes});
-    if(p.lampLevel<MAX_ITEM_LEVEL)upgrades.push({kind:'lamp'});
-    const reward=upgrades.length?pick(upgrades):{kind:'weapon',weaponId:pick(Object.keys(WEAPONS).filter(id=>WEAPONS[id].lootTier==='rare'))};
-    if(!upgrades.length)reward.mod=rollWeaponMod(reward.weaponId,0,100,0);
-    f.pickups.push({...reward,lucky:true,x:shrine.x-18,y:shrine.y+12,bob:0});
+    spawnRelicUpgrade(f,p,shrine);
     SFX.victory();spawnParticles(shrine.x,shrine.y,'#4ad4ff',18,120);
     toast('SUNLIT DEW CLAIMED','+'+gold+'g, 1-hit glowing Dew barrier & permanent +20% Light / +8% Spd / +1 Atk!');
     recordAchievementEvent(game,'meadowCleared');refreshHud();updatePrompt();return;
@@ -1472,6 +1496,7 @@ function update(dt) {
   combat.updateEnemies(dt);
   if (game.mode !== 'play') return;
   combat.updateMeadowTraps(dt);
+  combat.updateVaultTraps(dt);
   combat.updateProjectiles(dt);
   if (game.mode !== 'play') return;
   combat.updateHexes(dt);

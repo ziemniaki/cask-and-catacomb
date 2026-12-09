@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=35';
+import { WEAPONS } from './content.js?v=36';
 
 export const ACHIEVEMENTS = [
   {
@@ -499,6 +499,8 @@ export const ACHIEVEMENTS = [
   { id: 'osha_violation', title: 'OSHA Violation', tier: 'odd', pts: 450, desc: 'A Legendary Tung bonked a Warden or Boss into retirement.' },
   {id:'bottoms_up',title:'Hair of the Basement',tier:'odd',pts:200,desc:"Drank the Barkeep's suspicious House Pour without asking what was in it."},
   {id:'rat_catcher',title:'Gold-Toothed Vermin',tier:'odd',pts:350,desc:'Ran down a panicked Gilded Cellar Rat before it vanished into the floorboards.'},
+  {id:'vault_raider',title:'Tomb Raider',tier:'odd',pts:350,desc:"Survived the Brass Key ambush, crossed the spike run, and claimed the Gilded Aegis in the Smuggler's Vault."},
+  {id:'dual_relics',title:'Twice Blessed',tier:'odd',pts:500,desc:'Claimed both the Sunlit Dew and the Gilded Aegis in a single run.'},
   {id:'meadow_cracker',title:'Timber & Thorns',tier:'odd',pts:350,desc:"Shattered the Barkbound Ent's Ironbark with stone darts and claimed the Sunlit Shrine."},
   {id:'unicorn_skewer',title:'Mythbuster',tier:'odd',pts:300,desc:'Skewered a Feral Unicorn with a Sun-Thorn Dart in the Sunlit Clearing.'},
   {id:'tab_settled',title:'Cold Revenge, Warm Ale',tier:'odd',pts:300,desc:'Returned to your own chalk outline and drank off the Unpaid Tab.'},
@@ -577,7 +579,8 @@ export function recordAchievementEvent(game, event, data = {}) {
       if((e.isFloorBoss||e.isGravelord||e.type==='lich'||e.sovereignGuard)&&p.hp===1)unlock('one_hp_feat');
       break;
     }
-    case 'meadowCleared':unlock('meadow_cracker');break;
+    case 'meadowCleared':unlock('meadow_cracker');if(p.hasSunlitDew&&p.hasVaultRelic)unlock('dual_relics');break;
+    case 'vaultCleared':unlock('vault_raider');if(p.hasSunlitDew&&p.hasVaultRelic)unlock('dual_relics');break;
     case 'unicornSkewer':unlock('unicorn_skewer');break;
     case 'housePour':unlock('bottoms_up');break;
     case 'goldRatSlain':unlock('rat_catcher');break;

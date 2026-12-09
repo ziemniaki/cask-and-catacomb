@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=35';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=36';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -366,13 +366,20 @@ export function generateDungeonFloor(depth, player = null, scrollTargetFloor = n
     const tab=options?.unpaidTab;
     if(tab&&tab.depth===depth){const pos=site();if(pos)pickups.push({kind:'unpaidTab',...pos,coins:tab.coins,weaponId:tab.weaponId,weaponMod:tab.weaponMod||null,killer:tab.killer||'',bob:0});}
   }
-  if((options?.forceMeadowPortal||options?.meadowTargetFloor!=null&&depth===options.meadowTargetFloor)&&rooms.length>1){
-    const sites=spawnTiles.filter(pt=>rooms.slice(1).some(r=>pt.x/TILE>r.x&&pt.x/TILE<r.x+r.w-1&&pt.y/TILE>r.y&&pt.y/TILE<r.y+r.h-1)&&
-      grid[Math.floor(pt.y/TILE)][Math.floor(pt.x/TILE)]===T.FLOOR&&!collidesWorld(floor,pt.x,pt.y,9)&&
-      !props.some(pr=>pr.hp>0&&dist(pr.x,pr.y,pt.x,pt.y)<24)&&!pickups.some(pr=>dist(pr.x,pr.y,pt.x,pt.y)<24)&&
-      dist(pt.x,pt.y,stairsUpPos.x,stairsUpPos.y)>48&&(!stairsDownPos||dist(pt.x,pt.y,stairsDownPos.x,stairsDownPos.y)>48));
-    if(sites.length)floor.portal={realmId:'meadow',...pick(sites),sprite:'prop_portal_meadow',cleared:false,pocketFloor:null};
+  floor.portals = [];
+  function placePocketPortal(realmId, sprite, icon, label) {
+    const sites = spawnTiles.filter(pt => rooms.slice(1).some(r => pt.x/TILE>r.x && pt.x/TILE<r.x+r.w-1 && pt.y/TILE>r.y && pt.y/TILE<r.y+r.h-1) &&
+      !collidesWorld(floor,pt.x,pt.y,9) && !props.some(pr=>pr.hp>0&&dist(pr.x,pr.y,pt.x,pt.y)<24) &&
+      !pickups.some(pr=>dist(pr.x,pr.y,pt.x,pt.y)<24) && floor.portals.every(pr=>dist(pr.x,pr.y,pt.x,pt.y)>=48) &&
+      dist(pt.x,pt.y,stairsUpPos.x,stairsUpPos.y)>48 && (!stairsDownPos||dist(pt.x,pt.y,stairsDownPos.x,stairsDownPos.y)>48));
+    if(sites.length) floor.portals.push({realmId,...pick(sites),sprite,icon,label,cleared:false,pocketFloor:null});
   }
+  if(rooms.length>1){
+    if(options?.forceMeadowPortal || options?.meadowTargetFloor!=null&&depth===options.meadowTargetFloor) placePocketPortal('meadow','prop_portal_meadow','ui_portal','Enter Verdant Rift');
+    if(options?.forceVaultPortal || options?.vaultTargetFloor!=null&&depth===options.vaultTargetFloor) placePocketPortal('vault','prop_portal_vault','ui_vault_portal','Enter Gilded Breach');
+  }
+  floor.portal = floor.portals.find(p=>p.realmId==='meadow') || floor.portals[0] || null;
+  floor.vaultPortal = floor.portals.find(p=>p.realmId==='vault') || null;
   return floor;
 }
 
@@ -482,6 +489,9 @@ export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment 
 }
 
 export function isTileSolid(floor, tx, ty) {
+  if(floor.gates) for(let i=0;i<floor.gates.length;i++) {
+    const g=floor.gates[i];if(g.closed&&g.tx===tx&&g.ty===ty)return true;
+  }
   const tile = floor.grid[ty]?.[tx];
   if(floor.realmId==='meadow')return tile!==1&&tile!==2;
   return tile !== T.FLOOR && tile !== T.UP && tile !== T.DOWN;
@@ -1015,5 +1025,39 @@ export function generateMeadowPocketFloor(sourceDepth=2,player=null){
     props:[],pickups:[],enemies,rooms:[{x:2,y:2,w:9,h:7}],explored:Array.from({length:h},()=>Array(w).fill(true)),
     totems,plates:[{tx:4,ty:5,totemIdx:0,windup:0,cooldown:0},{tx:8,ty:5,totemIdx:1,windup:0,cooldown:0},{tx:6,ty:3,totemIdx:2,windup:0,cooldown:0},{tx:6,ty:7,totemIdx:3,windup:0,cooldown:0}],
     returnPortal:{...center(3,7),sprite:'prop_portal_meadow'},shrine:{...center(9,3),sprite:'prop_shrine_meadow',locked:true,opened:false},
+    torches:[],pipes:[],cats:[],blightTiles:[],blightLookup:new Map(),iceTimers:new Float32Array(w*h),iceStyle:new Uint8Array(w*h),hasIce:false};
+}
+
+export const VAULT_RAW_MAP = [
+  '#####################','#########a#Sa########','########......#######',
+  '###S#S##......###...#','#..p.p.#......#xx...#','#......G......Kxx...#',
+  '#...p..#......#xx...#','####S###......###...#','########......#######',
+  '#########aS#a########','#####################'
+];
+export function setPocketGate(floor, gate, closed) {
+  gate.closed=closed;
+  // Invalidate only the existing navigation cache when topology actually changes.
+  floor.navigation=null;
+}
+export function generateVaultPocketFloor(sourceDepth=2,player=null) {
+  const w=21,h=11,grid=VAULT_RAW_MAP.map(row=>Array.from(row,c=>c==='#'||c==='S'?0:1));
+  const start=center(2,5),skeleton=makeEnemy('skeleton',center(3,6),sourceDepth);
+  skeleton.hp=skeleton.maxHp=5+sourceDepth*2;
+  const pickups=[];
+  for(const [x,y] of [[8,3],[13,3],[8,7],[13,7]])pickups.push({kind:'coin',...center(x,y),val:35,bob:0});
+  for(const [x,y] of [[17,3],[18,3],[19,3],[17,7],[18,7]])pickups.push({kind:'coin',...center(x,y),val:45,bob:0});
+  const spikes=[];for(let tx=15;tx<=16;tx++)for(let ty=4;ty<=6;ty++)spikes.push({tx,ty,phaseOffset:tx===15?0:1.2});
+  return {w,h,grid,depth:sourceDepth,sourceDepth,isPocket:true,realmId:'vault',daylight:true,rawMap:VAULT_RAW_MAP,cleared:false,
+    ambushActive:false,ambushCleared:false,hasVaultKey:false,bgCache:null,spikeTime:0,
+    start,spawnUp:start,spawnDown:start,stairsUpPos:null,stairsDownPos:null,stairsOpen:true,respawnTimer:Infinity,
+    enemies:[skeleton],initialFoes:0,props:[],pickups,rooms:[{x:1,y:1,w:19,h:9}],explored:Array.from({length:h},()=>Array(w).fill(true)),
+    gates:[{tx:7,ty:5,...center(7,5),kind:'iron',closed:false},{tx:14,ty:5,...center(14,5),kind:'brass',closed:true}],
+    slits:[{tx:3,ty:3,dx:0,dy:1},{tx:5,ty:3,dx:0,dy:1},{tx:4,ty:7,dx:0,dy:-1}],
+    plates:[{tx:3,ty:4,slitIdx:0,windup:0,cooldown:0},{tx:5,ty:4,slitIdx:1,windup:0,cooldown:0},{tx:4,ty:6,slitIdx:2,windup:0,cooldown:0}],
+    rhythmicSlits:[{tx:11,ty:1,dx:0,dy:1,timer:1,windup:0},{tx:10,ty:9,dx:0,dy:-1,timer:2.2,windup:0}],
+    ambushAlcoves:[center(9,1),center(12,1),center(9,9),center(12,9)],
+    vaultKey:{x:10*TILE+24,y:5*TILE+12,taken:false},spikes,
+    vaultChest:{...center(18,5),sprite:'prop_vault_chest',opened:false},
+    returnPortal:{...center(1,5),sprite:'prop_portal_vault'},exitPortal:{...center(19,7),sprite:'prop_portal_vault'},
     torches:[],pipes:[],cats:[],blightTiles:[],blightLookup:new Map(),iceTimers:new Float32Array(w*h),iceStyle:new Uint8Array(w*h),hasIce:false};
 }

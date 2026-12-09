@@ -14,7 +14,7 @@ const contact = {
 
 const attacks = {
   invaderShot: 'Felled', invaderSlash: 'Cut down',
-  sunDart:'Skewered', bolt: 'Pinned', bone: 'Pelted', skull: 'Frozen', homing: 'Hexed',
+  vaultDart:'Impaled', vaultSpikes:'Impaled', sunDart:'Skewered', bolt: 'Pinned', bone: 'Pelted', skull: 'Frozen', homing: 'Hexed',
   voidOrb: 'Consumed', venom: 'Envenomed', acid: 'Dissolved', poison: 'Poisoned',
   hex: 'Hexed', grapple: 'Crushed', smash: 'Flattened', mine: 'Blasted'
 };

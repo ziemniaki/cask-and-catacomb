@@ -1,10 +1,10 @@
-import { runFate } from '../src/fate.js?v=86';
-import { ENEMY_TYPES } from '../src/content.js?v=35';
-import { compareRuns, runScore, validRun } from '../src/ranking.js?v=37';
+import { runFate } from '../src/fate.js?v=87';
+import { ENEMY_TYPES } from '../src/content.js?v=36';
+import { compareRuns, runScore, validRun } from '../src/ranking.js?v=38';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { favourite, suggestedName } from '../src/ledger.js?v=110';
-import { spawnVaultLootAt } from '../src/world.js?v=94';
+import { favourite, suggestedName } from '../src/ledger.js?v=111';
+import { spawnVaultLootAt } from '../src/world.js?v=95';
 import { lootLocker } from '../src/lootlocker-config.js';
 import { gameFixture } from './game-fixture.mjs';
 

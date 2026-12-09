@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=9';
-import { SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=35';
-import { SPRITES } from './sprites.js?v=33';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=10';
+import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=36';
+import { SPRITES } from './sprites.js?v=34';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=94';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=95';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -533,7 +533,38 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     }
   }
 
+  function drawVaultBackground(f) {
+    if(!f.bgCache && typeof document!=='undefined'){
+      const c=f.bgCache=document.createElement('canvas');c.width=f.w*TILE;c.height=f.h*TILE;const g=c.getContext('2d');
+      for(let y=0;y<f.h;y++)for(let x=0;x<f.w;x++){
+        const wall=f.grid[y][x]===0;g.fillStyle=wall?'#574330':(x+y)%2?'#47372a':'#403125';g.fillRect(x*TILE,y*TILE,TILE,TILE);
+        if(wall){g.fillStyle='#664f38';g.fillRect(x*TILE,y*TILE,TILE,5);g.fillStyle='#453427';g.fillRect(x*TILE,y*TILE+6,TILE,18);g.fillStyle='#b5852e';g.fillRect(x*TILE,y*TILE+8,TILE,2);}
+        else{g.fillStyle='#2e231c';g.fillRect(x*TILE,y*TILE,TILE,1);g.fillRect(x*TILE,y*TILE,1,TILE);}
+        if(f.rawMap[y][x]==='a'){g.fillStyle='#241b17';g.fillRect(x*TILE+2,y*TILE+2,20,20);}
+      }
+      for(const x of [3,9,13,18]){g.fillStyle='rgba(255,157,59,0.11)';g.beginPath();g.arc(x*TILE+12,3*TILE,30,0,Math.PI*2);g.fill();g.fillStyle='#e8a43c';g.fillRect(x*TILE+10,3*TILE-3,4,6);}
+      g.fillStyle='#641e26';g.fillRect(17*TILE,4*TILE,3*TILE,3*TILE);g.strokeStyle='#b5852e';g.lineWidth=2;g.strokeRect(17*TILE+3,4*TILE+3,3*TILE-6,3*TILE-6);
+      g.fillStyle='#8c6b43';g.fillRect(10*TILE+10,5*TILE,28,24);g.fillStyle='#c49f66';g.fillRect(10*TILE+10,5*TILE,28,5);
+    }
+    if(f.bgCache)ctx.drawImage(f.bgCache,0,0);
+  }
+  function drawVaultTraps(f) {
+    for(let i=0;i<f.slits.length+f.rhythmicSlits.length;i++){
+      const slit=i<f.slits.length?f.slits[i]:f.rhythmicSlits[i-f.slits.length];
+      const warn=i<f.slits.length?f.plates[i].windup>0:slit.windup>0;
+      rect('#1c1510',slit.tx*TILE+7,slit.ty*TILE+6,10,12);rect(warn?'#ff2b45':'#b5852e',slit.tx*TILE+10,slit.ty*TILE+9,4,6);
+      if(warn){ctx.strokeStyle='#ff384c88';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(slit.tx*TILE+12,slit.ty*TILE+12);ctx.lineTo(slit.tx*TILE+12+slit.dx*144,slit.ty*TILE+12+slit.dy*144);ctx.stroke();}
+    }
+    for(const plate of f.plates){const x=plate.tx*TILE,y=plate.ty*TILE;rect('#6f522f',x+5,y+5,14,14);outline(plate.windup>0?'#ffd452':'#a98448',x+5,y+5,14,14);if(plate.windup>0)rect('#ff384c',x+9,y+9,6,6);}
+    for(const spike of f.spikes){const state=vaultSpikeState(f.spikeTime,spike.phaseOffset),x=spike.tx*TILE,y=spike.ty*TILE;
+      rect('#211a17',x+3,y+3,18,18);for(let j=0;j<3;j++){rect('#0d0b0b',x+5+j*5,y+9,3,7);if(state!=='down'){rect(state==='warn'?'#ff4757':'#9ba9b4',x+5+j*5,y+(state==='warn'?10:3),3,state==='warn'?3:13);if(state==='up')rect('#f4e3bb',x+6+j*5,y+3,1,6);}}}
+    for(const gate of f.gates)if(gate.closed){const x=gate.tx*TILE,y=gate.ty*TILE;rect('#211a16',x,y,24,3);for(let i=3;i<24;i+=5)rect(gate.kind==='iron'?'#8b9bb4':'#ffd452',x+i,y,2,24);if(gate.kind==='brass')rect('#a87428',x+8,y+9,8,7);}
+    if(!f.vaultKey.taken)drawSprite('item_vaultkey',f.vaultKey.x,f.vaultKey.y,16,16);
+    if(!f.vaultChest.opened){circle('#ffaa3328',f.vaultChest.x,f.vaultChest.y,14);drawSprite(f.vaultChest.sprite,f.vaultChest.x,f.vaultChest.y,16,16);}
+  }
+
   function drawTiles(floor, time, escape, theme) {
+    if(floor.realmId==='vault'){drawVaultBackground(floor);return;}
     const pal = floor.depth === 0 || floor.daylight ? null : getFloorPalette(theme, floor.depth);
     if (floor !== terrainFloor || pal !== terrainPalette) paintTerrain(floor, pal);
     ctx.drawImage(terrain, 0, 0);
@@ -577,8 +608,11 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
 
   function drawScenery(game) {
     const { curFloor: floor, time } = game;
-    if(floor.portal&&!floor.portal.cleared){const p=floor.portal;circle('#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
-    if(floor.returnPortal){const p=floor.returnPortal;circle('#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
+    if(floor.portals){for(const p of floor.portals)if(!p.cleared){circle(p.realmId==='vault'?'#ffaa3345':'#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}}
+    else if(floor.portal&&!floor.portal.cleared){const p=floor.portal;circle('#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
+    if(floor.realmId==='vault')drawVaultTraps(floor);
+    if(floor.exitPortal){const p=floor.exitPortal;circle('#ffaa3345',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
+    if(floor.returnPortal){const p=floor.returnPortal;circle(floor.realmId==='vault'?'#ffaa3345':'#38a8f040',p.x,p.y,12);drawSprite(p.sprite,p.x,p.y,16,16);}
     if(floor.shrine&&!floor.shrine.opened){const p=floor.shrine;circle(p.locked?'#21633250':'#ffe67838',p.x,p.y,13);drawSprite(p.sprite,p.x,p.y,16,16);if(p.locked){rect('#216332',p.x-7,p.y-2,14,2);rect('#3ca84e',p.x-5,p.y-5,2,9);}}
     if(floor.realmId==='meadow')for(let i=0;i<floor.plates.length;i++){
       const p=floor.plates[i],x=p.tx*TILE,y=p.ty*TILE,t=floor.totems[p.totemIdx];
@@ -981,6 +1015,13 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.restore();
     }
     if(p.hangoverShield)circle('rgba(218, 165, 64, 0.22)',playerX+Math.sin(time*5),playerY+1,10);
+    if((p.vaultAegisCharges||0)>0){
+      if((p.sunlitDewCharges||0)>0)circle('rgba(74, 212, 255, 0.26)',playerX,playerY,13);
+      ctx.save();ctx.globalAlpha=.25+.08*Math.sin(time*6);circle('#ffc440',playerX,playerY,(p.sunlitDewCharges||0)>0?9.5:12);ctx.restore();
+      circle('rgba(255, 244, 176, 0.24)',playerX,playerY,8.5);
+      const dx=Math.cos(time*2.6)*11,dy=Math.sin(time*2.6)*11;
+      rect('#ffd452',playerX+dx-1,playerY+dy-1,2,2);rect('#ff9d3b',playerX-dx-1,playerY-dy-1,2,2);
+    }
     if((p.sunlitDewCharges||0)>0){
       ctx.save();ctx.globalAlpha=.24+.08*Math.sin(time*6);circle('#4ad4ff',playerX,playerY,12+Math.sin(time*4)*1.2);ctx.restore();
       circle('rgba(255, 245, 184, 0.24)',playerX,playerY,8.5);
@@ -1199,7 +1240,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.save();
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
-      if(shot.isSunDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
+      if(shot.isSunDart||shot.isVaultDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
       } else if(shot.kind==='spectralCud'){rect('#54ff9f',-10,-1,5,2);ctx.drawImage(SPRITES.proj_cud,-6,-4.5,12,9);
       } else if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
       } else if (shot.kind === 'arrow' || shot.kind === 'bolt' || shot.kind === 'invaderShot') {
@@ -1500,7 +1541,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (!width || !height) return;
     zoom = clamp(Math.min(width, height) / 240, 1.35, 2.75) * 100 / fieldOfView;
     const f = game.curFloor;
-    rect(f?.daylight?'#154a7d':'#07050a', 0, 0, width, height);
+    rect(f?.realmId==='vault'?'#140e0b':f?.daylight?'#154a7d':'#07050a', 0, 0, width, height);
     if (!f || !game.player) return;
     const shake = game.mode === 'play' && !reducedMotion.matches ? game.shake : 0;
     const x = Math.floor(width / 2 + rand(-shake, shake));
