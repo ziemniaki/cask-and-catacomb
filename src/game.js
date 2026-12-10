@@ -24,7 +24,7 @@ import {
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
-  'ledger', 'playerName', 'pauseSettings', 'pauseHighScore', 'pause-trophies', 'nextName', 'endSettingsToggle', 'shady-confirm', 'shadyYes', 'shadyNo',
+  'ledger', 'playerName', 'pocketRetreat', 'pauseSettings', 'pauseHighScore', 'pause-trophies', 'nextName', 'endSettingsToggle', 'shady-confirm', 'shadyYes', 'shadyNo',
   'gameCanvas', 'hud', 'touchControls', 'titleOverlay', 'endOverlay', 'endAttackHint',
   'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
@@ -136,6 +136,7 @@ function syncPauseUi() {
   const shrine = active && game.paused && Boolean(game.pendingShrine);
   const shady = active && game.paused && game.shadyOffer;
   if (ui['pause-title']) ui['pause-title'].textContent = shrine ? 'GRAVELORD ASYLUM' : 'PAUSED';
+  ui.pocketRetreat?.classList.toggle('hidden', !active || !game.paused || shrine || shady || !game.returnFloor);
   ui.pauseSettings?.classList.toggle('hidden', shrine);
   ui.pauseHighScore?.classList.toggle('hidden', shrine);
   ui['pause-trophies']?.classList.toggle('hidden', shrine);
@@ -372,7 +373,15 @@ function enterPocketRealm(portal) {
 function exitPocketRealm() {
   const saved = game.returnFloor;
   if (!saved) return false;
-  if (game.curFloor.cleared && saved.portal) saved.portal.cleared = true;
+  const pocket = game.curFloor;
+  const reward = pocket.shrine || pocket.vaultChest;
+  if (pocket.cleared && (!reward || reward.opened)) saved.portal.cleared = true;
+  // Re-entry starts at the entry arch, on the far side of the ambush grate.
+  if (pocket.realmId === 'vault' && pocket.ambushActive) setPocketGate(pocket, pocket.gates[0], false);
+  if (game.player.grabbedBy) {
+    game.player.grabbedBy.grabbing = false;
+    game.player.grabbedBy = null;
+  }
   game.curFloor = saved.floor;
   for (const key of POCKET_EFFECTS) game[key] = saved.effects?.[key] || [];
   game.projectiles = [];
@@ -1573,7 +1582,7 @@ if (hasDOM) {
     button.addEventListener('click', () => openSettings(button, overlay));
   }
   ui.pauseHighScore.addEventListener('click', showRunHighScore);
-  for (const button of [ui['btn-resume'], ui.pauseSettings, ui.pauseHighScore, ui['pause-trophies'], ui.btnPlayAgain, ui.endSettingsToggle,
+  for (const button of [ui['btn-resume'], ui.pocketRetreat, ui.pauseSettings, ui.pauseHighScore, ui['pause-trophies'], ui.btnPlayAgain, ui.endSettingsToggle,
       ui['btn-shrine-accept'], ui['btn-shrine-cancel'], ui.shadyYes, ui.shadyNo]) {
     button.addEventListener('pointermove', event => {
       if (event.pointerType === 'mouse' && !button.disabled && document.activeElement !== button) {
@@ -1582,9 +1591,9 @@ if (hasDOM) {
     });
   }
   const titleStart = ui.btnStartGame;
-  for (const [overlay, ...buttons] of [
+  for (const [overlay, ...menuButtons] of [
     [ui.titleOverlay, titleStart],
-    [ui['pause-overlay'], ui['btn-resume'], ui.pauseSettings, ui.pauseHighScore, ui['pause-trophies']],
+    [ui['pause-overlay'], ui['btn-resume'], ui.pocketRetreat, ui.pauseSettings, ui.pauseHighScore, ui['pause-trophies']],
     [ui['shrine-confirm'], ui['btn-shrine-accept'], ui['btn-shrine-cancel']],
     [ui['shady-confirm'], ui.shadyYes, ui.shadyNo],
     [ui.endOverlay, ui.btnPlayAgain, ui.endSettingsToggle]
@@ -1594,6 +1603,7 @@ if (hasDOM) {
     const shady = overlay === ui['shady-confirm'];
     (welcome ? document : overlay).addEventListener('keydown', event => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      const buttons = menuButtons.filter(button => !button.classList.contains('hidden'));
       const index = buttons.indexOf(event.target);
       const onTitlePage = welcome && game.mode === 'title' && event.target === document.body;
       if (index < 0 && !onTitlePage && event.target !== ui.endTitle && event.target !== ui.resumeIcon) return;
@@ -1729,6 +1739,10 @@ if (hasDOM) {
   });
   ui['btn-shrine-cancel']?.addEventListener('click', event => {
     event.preventDefault(); event.stopPropagation(); cancelShrineConfirmation();
+  });
+  ui.pocketRetreat?.addEventListener('click', event => {
+    event.stopPropagation();
+    if (game.mode === 'play' && game.paused && game.returnFloor && exitPocketRealm()) setPaused(false);
   });
   ui['btn-resume']?.addEventListener('click', event => {
     event.preventDefault();

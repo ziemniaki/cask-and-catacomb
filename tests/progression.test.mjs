@@ -2290,7 +2290,7 @@ test('pause shortcuts, touch controls and auto-pause work on repeat and visibili
 
 test('game and input modules import safely in a DOM-free Node process', async () => {
   const {execFileSync}=await import('node:child_process');
-  const result=execFileSync(process.execPath,['--input-type=module','-e',"await import('./src/game.js?v=153'); const {bindInputs}=await import('./src/input.js?v=82'); const {createRenderer}=await import('./src/render.js?v=103'); createRenderer(null).draw({}); const i=bindInputs({}); i.reset(); if(i.attacking() || i.movement().x || i.movement().y)process.exit(1);"],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+  const result=execFileSync(process.execPath,['--input-type=module','-e',"await import('./src/game.js?v=154'); const {bindInputs}=await import('./src/input.js?v=82'); const {createRenderer}=await import('./src/render.js?v=103'); createRenderer(null).draw({}); const i=bindInputs({}); i.reset(); if(i.attacking() || i.movement().x || i.movement().y)process.exit(1);"],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   assert.equal(result,'');
 });
 
@@ -4237,7 +4237,7 @@ test('pocket traversal preserves an uncleared encounter, always allows retreat a
   p.x=pocket.returnPortal.x;p.y=pocket.returnPortal.y;assert.equal(h.findInteraction().type,'pocketExit');assert.equal(h.findInteraction().icon,'ui_portal');
   g.projectiles.push({});assert(h.exitPocketRealm());assert.equal(g.curFloor,dungeon);assert.equal(p.x,x);assert.equal(p.y,y);assert.equal(g.returnFloor,null);assert.equal(g.projectiles.length,0);assert(!portal.cleared);
   assert(h.enterPocketRealm(portal));assert.equal(g.curFloor,pocket);assert.equal(pocket.enemies[0].hp,21);assert.equal(pocket.plates[0].cooldown,.9);
-  assert.equal(h.enterPocketRealm(portal),false);pocket.cleared=true;h.exitPocketRealm();assert(portal.cleared);assert.equal(h.enterPocketRealm(portal),false);assert.equal(h.exitPocketRealm(),false);
+  assert.equal(h.enterPocketRealm(portal),false);pocket.cleared=true;pocket.shrine.opened=true;h.exitPocketRealm();assert(portal.cleared);assert.equal(h.enterPocketRealm(portal),false);assert.equal(h.exitPocketRealm(),false);
 });
 
 test('stone plates telegraph wall-stopped darts that crack Ironbark twice, stun the Ent and skewer Unicorns', async () => {
@@ -4377,4 +4377,79 @@ test('Vault caches one static backdrop, skips lighting and preserves both pocket
   m.captureFills=true;m.fills=[];m.draws=[];h.renderer.draw(g);assert.equal(m.draws.filter(d=>d.source===cache).length,1);assert(!m.fills.some(f=>f.composite==='destination-out'));assert.equal(m.canvasCreates,creates);assert.equal(m.imageReads,reads);assert.equal(m.gradients.length,gradients);
   const dungeon=g.returnFloor.floor;h.exitPocketRealm();assert.equal(g.curFloor,dungeon);h.enterPocketRealm(dungeon.portal);assert.equal(g.curFloor.realmId,'meadow');h.exitPocketRealm();h.enterPocketRealm(dungeon.vaultPortal);assert.equal(g.curFloor,f);assert.equal(f.bgCache,cache);
   for(const pt of [f.returnPortal,f.exitPortal]){g.player.x=pt.x;g.player.y=pt.y;assert.equal(h.findInteraction().type,'pocketExit');assert.equal(h.findInteraction().icon,'ui_vault_portal');}
+});
+
+test('Meadow retreat preserves an unlocked shrine until the player collects its relic', async () => {
+  const h = await meadowFixture();
+  const g = h.game, p = g.player, meadow = g.curFloor, portal = g.returnFloor.portal;
+  for (const enemy of [...meadow.enemies]) {
+    if (enemy.isEnt) {
+      h.combat.damageEnemy(enemy, 4, {fromSunDart: true});
+      h.combat.damageEnemy(enemy, 4, {fromSunDart: true});
+    }
+    h.combat.damageEnemy(enemy, 1000);
+  }
+  assert(meadow.cleared && !meadow.shrine.locked);
+  Object.assign(p, {x: meadow.returnPortal.x, y: meadow.returnPortal.y});
+  h.interact();
+  assert.equal(g.returnFloor, null);
+  assert(!portal.cleared && !p.hasSunlitDew);
+  assert(h.enterPocketRealm(portal));
+  assert.equal(g.curFloor, meadow);
+  Object.assign(p, {x: meadow.shrine.x, y: meadow.shrine.y});
+  const coins = g.coins;
+  g.time = g.nextInteraction;
+  h.interact();
+  assert.equal(p.sunlitDewCharges, 1);
+  assert.equal(g.coins - coins, 330);
+  h.exitPocketRealm();
+  assert(portal.cleared);
+  assert.equal(h.enterPocketRealm(portal), false);
+});
+
+test('pause retreat works without movement in either realm or mode and keeps the Vault ambush reachable', async () => {
+  const {getNavigation, tileIndex, isTileSolid} = await import('../src/world.js?v=95');
+  for (const ultra of [false, true]) {
+    for (const realm of ['meadow', 'vault']) {
+      const h = realm === 'vault' ? await vaultFixture() : await meadowFixture();
+      const g = h.game, p = g.player, pocket = g.curFloor, saved = g.returnFloor;
+      const button = h.elements.get('pocketRetreat');
+      p.ultra = ultra;
+      p.hp = 1;
+      if (ultra) p.maxHp = 1;
+      if (realm === 'vault') {
+        Object.assign(p, {x: pocket.vaultKey.x, y: pocket.vaultKey.y});
+        h.combat.updateVaultTraps(1/60);
+        assert(pocket.ambushActive && pocket.hasVaultKey && isTileSolid(pocket, 7, 5));
+        assert(getNavigation(pocket, pocket.start).cost[tileIndex(pocket, pocket.vaultKey)] < 0);
+      } else {
+        Object.assign(p, {x: pocket.shrine.x, y: pocket.shrine.y});
+      }
+      p.freezeTimer = 1;
+      assert.notEqual(h.findInteraction()?.type, 'pocketExit');
+      g.setPaused(true);
+      assert(!button.classList.contains('hidden'));
+      h.elements.get('pause-overlay').dispatch('keydown', {target: h.elements.get('btn-resume'), code: 'ArrowDown'});
+      assert.equal(h.dom.activeElement, button);
+      button.dispatch('click');
+      assert(!g.paused && !g.returnFloor && !saved.portal.cleared);
+      assert.equal(g.curFloor, saved.floor);
+      assert.deepEqual([p.x, p.y, p.hp], [saved.x, saved.y, 1]);
+      assert(p.invuln >= 0.8 && !p.hasVaultRelic && !p.hasSunlitDew);
+      g.setPaused(true);
+      assert(button.classList.contains('hidden'));
+      button.dispatch('click');
+      assert(g.paused);
+      g.setPaused(false);
+      assert(h.enterPocketRealm(saved.portal));
+      assert.equal(g.curFloor, pocket);
+      if (realm === 'vault') {
+        assert(!isTileSolid(pocket, 7, 5) && isTileSolid(pocket, 14, 5));
+        assert(getNavigation(pocket, pocket.start).cost[tileIndex(pocket, pocket.vaultKey)] >= 0);
+        h.combat.updateVaultTraps(1/60);
+        assert(pocket.ambushActive && pocket.hasVaultKey);
+        assert.equal(pocket.enemies.filter(e => e.isAmbushMob).length, 4);
+      }
+    }
+  }
 });
