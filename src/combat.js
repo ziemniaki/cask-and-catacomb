@@ -1,5 +1,6 @@
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=1';
 import { pickInvaderProfile } from './invaders.js?v=7';
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=10';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=11';
 import { recordAchievementEvent } from './achievements.js?v=36';
 import { SFX } from './audio.js?v=34';
 import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=36';
@@ -7,7 +8,7 @@ import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=95';
+} from './world.js?v=96';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -45,10 +46,9 @@ export function dashRestricted(player) {
   return isImmobilized(player) || Boolean(player.grabbedBy);
 }
 
-export function attackBlocked(game) {
-  const player = game.player;
+export function attackBlocked(game, player = game.player) {
   const reloading = player.reloadTimer > 0 && player.weapons?.[player.activeSlot] === 'colt';
-  return isImmobilized(player) || player.atkCd > 0 || game.hitStop > 0 || reloading;
+  return !!player.downed || isImmobilized(player) || player.atkCd > 0 || game.hitStop > 0 || reloading;
 }
 
 function pointToSegment(px, py, x1, y1, x2, y2) {
@@ -66,6 +66,16 @@ function pointToSegmentSq(px, py, x1, y1, x2, y2) {
 }
 
 export function createCombat(game, { particles = () => {}, floatText = () => {}, toast = () => {}, refreshHud = () => {}, gameOver = () => {}, syncMaxHp = () => {} } = {}) {
+
+  // Synchronous attack helpers share one origin. Delayed effects retain the owner's id.
+  let attacker;
+  const owner = effect => effect.ownerId === 2 && game.player2 || game.player;
+  function attack(body=game.player) {
+    if (body.downed) return;
+    const {x,y}=body;
+    attacker=body;
+    try { return performAttack(); } finally { attacker=null; if (game.coop) tether(game,body,x,y); }
+  }
 
   function checkClearance() {
     const floor = game.curFloor;
@@ -96,17 +106,21 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (previous !== floor.initialFoes) refreshHud();
   }
 
-  function protectedOnArrival() {
+  function protectedOnArrival(player = game.player) {
     const landing = game.arrival;
     if (!landing) return false;
-    if (game.time < landing.until && overlapsSpawnBox(game.player, landing)) return true;
+    if (game.time < landing.until) {
+      if (overlapsSpawnBox(player,landing)) return true;
+      if (game.coop) return false;
+    }
     game.arrival = null;
     return false;
   }
 
-  function damagePlayer(amount, source = null, backfire = false, cause = 'other') {
-    const p = game.player;
-    if (game.mode !== 'play' || (!backfire && (p.invuln > 0 || p.dashTime > 0 || protectedOnArrival()))) return false;
+  function damagePlayer(amount, source = null, backfire = false, cause = 'other', p = attacker || game.player) {
+    if (backfire && typeof backfire === 'object') { p=backfire; backfire=false; }
+    if (p.downed || (game.coop && p.invuln>0)) return false;
+    if (game.mode !== 'play' || (!backfire && (p.invuln > 0 || p.dashTime > 0 || protectedOnArrival(p)))) return false;
     if (amount <= 0 || p.buff?.id === 'phase' || ((p.headgear === 'clover' || p.hangoverShield || (p.sunlitDewCharges||0)>0 || (p.vaultAegisCharges||0)>0) && p.invuln > 0)) return false;
     if (p.hangoverShield && !source?.bypassGamble) {
       p.hangoverShield = false;
@@ -168,7 +182,20 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     floatText(p.x, p.y - 16, '-' + damage, '#ff4757');
     particles(p.x, p.y, '#ff3d4e', 10, 95);
     refreshHud();
-    if (p.hp === 0) gameOver(source);
+    if (p.hp === 0) {
+      if (game.coop) {
+        p.downed=true;
+        p.reviveT=p.dashTime=p.vx=p.vy=p.poisonTimer=0;
+        if (p.grabbedBy) p.grabbedBy.grabbing=false;
+        p.grabbedBy=null;
+        refreshHud();
+        if (getLivingPlayers(game).length) {
+          toast('PARTNER DOWN!', 'Stand beside P'+p.id+' for two seconds to revive.');
+          return true;
+        }
+      }
+      gameOver(source);
+    }
     return true;
   }
 
@@ -198,9 +225,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (prop.summoned) {
       const {x,y}=prop;prop.hp=0;SFX.smash();particles(x,y,'#c4925a',9,95);
       if(source==='mudmud'){
-        const p=game.player,base=angle ?? Math.atan2(p.fy,p.fx);
+        const p=attacker || game.player,base=angle ?? Math.atan2(p.fy,p.fx);
         const shots=game.projectiles ||= [];
-        for(let i=-1;i<=1;i++){const a=base+i*.22;shots.push({from:'player',weaponId:'mudmud',kind:'splinter',x,y,launchOrigin:{x,y},
+        for(let i=-1;i<=1;i++){const a=base+i*.22;shots.push({from:'player',ownerId:p.id||1,weaponId:'mudmud',kind:'splinter',x,y,launchOrigin:{x,y},
           vx:Math.cos(a)*340,vy:Math.sin(a)*340,hit:new Set(),dmg:2.5*(p.buff?.id==='berserk'?2:1),critical:false,pierce:1,bounces:0,color:'#d9a870',life:.34});}
         floatText(x,y-14,'SPLINTERS!','#f0d4a8');
       }
@@ -286,9 +313,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return collidesWorld(floor, x, y, 4) ? nearestWalkablePoint(floor, point, 4) : point;
   }
 
-  function enemySlain(enemy, cause = 'other', weaponId = null) {
+  function enemySlain(enemy, cause = 'other', weaponId = null, p = game.player) {
     const f = game.curFloor;
-    const p = game.player;
     const killGoldMult=weaponId&&['weapon','spectralCud','ghostraffeGulp'].includes(cause)?getWeaponStats(p,weaponId).greedyGold||1:1;
     recordAchievementEvent(game, 'enemyKill', {enemy, cause, weaponId});
     if(f.realmId==='vault'&&f.ambushActive&&!f.ambushCleared){
@@ -297,11 +323,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         for(const rs of f.rhythmicSlits)rs.windup=0;SFX.victory();particles(180,132,'#ffd452',12,95);
         toast('AMBUSH BROKEN','The iron grates lift. Use the Brass Key on the gilded gate.');}
     }
-    if (p.grabbedBy === enemy) {
+    const captive = game.player2?.grabbedBy === enemy ? game.player2 : game.player;
+    if (captive.grabbedBy === enemy) {
       recordAchievementEvent(game, 'bearhugEscape');
-      p.grabbedBy = null;
+      captive.grabbedBy = null;
       enemy.grabbing = false;
-      floatText(p.x, p.y - 18, 'FREED!', '#59ff88');
+      floatText(captive.x, captive.y - 18, 'FREED!', '#59ff88');
     }
     game.kills++;
     if(enemy.isGoldRat||enemy.isCaskImp){
@@ -380,7 +407,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         if (!p.weapons[1]) { p.weapons[1] = st.id; returnedDirect = true; }
         else f.pickups.push({ kind: 'weapon', weaponId: st.id, x, y, bob: 0 });
       } else if (st.kind === 'gear') {
-        if (!p.headgear) { p.headgear = st.id; if (st.id === 'clover') { rollGambleSafe(p); p.gambleStreak = 0; } syncMaxHp(p); returnedDirect = true; }
+        if (!p.headgear) { p.headgear = st.id; if (st.id === 'clover') for (const body of getLivingPlayers(game)) { rollGambleSafe(body); body.gambleStreak = 0; } syncMaxHp(p); returnedDirect = true; }
         else f.pickups.push({ kind: 'gear', gearId: st.id, x, y, bob: 0 });
       } else if (st.kind === 'shoes') {
         if (!p.shoes) { p.shoes = st.id; syncMaxHp(p); returnedDirect = true; }
@@ -419,6 +446,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function damageEnemy(enemy, amount, kx = 0, ky = 0, crit = false, burn = 0, isDot = false, playerAttack = true, cause = playerAttack ? 'weapon' : 'other', weaponId = activeWeapon(game.player).id, opts = null) {
+    scaleEnemy(enemy,game.coop);
     if (enemy.hp <= 0) return false;
     if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause=opts.fromTrap?'trap':'sunDart';weaponId=null;}
     if(enemy.isEnt){
@@ -439,7 +467,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     // Flat Jewel power is applied once at impact for every player attack, including vines and AOEs.
     const jewelBonus=playerAttack?Math.min(MAX_CROWN_JEWELS,game.player?.crownJewels||0):0;
     const soulBonus = playerAttack && game.invaderSoul ? 1.5 : 0;
-    const spiceBonus=playerAttack?((game.player.grudgeTimer||0)>0?2:0)+(game.player.pourId==='rage'&&game.curFloor.depth===1?2:0):0;
+    const spiceBonus=playerAttack?(((opts?.owner || attacker || game.player).grudgeTimer||0)>0?2:0)+(game.player.pourId==='rage'&&game.curFloor.depth===1?2:0):0;
     if(playerAttack&&game.player.pourId==='rage'&&game.curFloor.depth===1){kx*=2.2;ky*=2.2;}
     const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus + (playerAttack&&game.player.hasSunlitDew?SUNLIT_DEW_PASSIVE.bonusAtk:0) + (playerAttack&&game.player.hasVaultRelic?VAULT_RELIC_PASSIVE.bonusAtk:0)) * 10) / 10);
     enemy.hp -= damage;
@@ -452,12 +480,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (!isDot) game.hitStop = Math.max(game.hitStop, crit ? 0.038 : 0.018);
     floatText(enemy.x + rand(-5, 5), enemy.y - 12, String(Math.ceil(damage)) + (crit ? '!' : ''), crit ? '#ffe14d' : '#ffffff');
     particles(enemy.x, enemy.y, enemy.type === 'sludge' ? '#6eff54' : '#ff4d5a', isDot ? 2 : (crit ? 10 : 6), 85);
-    if (enemy.hp <= 0) enemySlain(enemy, cause, weaponId);
+    if (enemy.hp <= 0) enemySlain(enemy, cause, weaponId, opts?.owner || attacker || game.player);
     return true;
   }
 
-  function dash(direction) {
-    const p = game.player;
+  function dash(direction,p=game.player) {
+    if(p.downed)return;
     if (game.mode !== 'play' || game.paused || p.dashCd > 0 || dashRestricted(p)) return;
     const dirX = isMovementInverted(p) ? -direction.x : direction.x;
     const dirY = isMovementInverted(p) ? -direction.y : direction.y;
@@ -491,8 +519,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function dashStrike(prevX, prevY) {
-    const p = game.player, f = game.curFloor;
+  function dashStrike(prevX, prevY,p=game.player) {
+    const f = game.curFloor;
     if (game.mode !== 'play' || game.paused || p.shoes !== 'jordans' || p.dashTime <= 0) return;
     const j = jordanStats(p), dx = p.x-prevX, dy = p.y-prevY;
     let chance = 0.08 + j.crit + cloverCritBonus(p) + vaultCritBonus(p);
@@ -519,7 +547,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function aimAngle(range, allowProjectiles = false, phasing = false) {
-    const p = game.player;
+    const p = attacker || game.player;
     const f = game.curFloor;
     const facing = Math.atan2(p.fy, p.fx);
     let bestScore = Infinity;
@@ -554,12 +582,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function meleeAttack(w, angle, critChance, multiplier, jackpot = false) {
-    const p = game.player;
+    const p = attacker || game.player;
     const f = game.curFloor;
     SFX[w.sound || w.id]();
     if (w.dashStep && !p.grabbedBy) moveWithCollision(f, p, p.fx * w.dashStep, p.fy * w.dashStep, 6.2, true);
     if (w.heatPerSwing) p.heat = Math.min(100, p.heat + w.heatPerSwing);
-    const slash = { x: p.x, y: p.y, angle, arc: w.arc, range: w.range, color: w.color, weaponId: w.id, life: w.id === 'ghostraffe' ? 0.22 : 0.14, maxLife: w.id === 'ghostraffe' ? 0.22 : 0.14 };
+    const slash = { ownerId:p.id||1, x: p.x, y: p.y, angle, arc: w.arc, range: w.range, color: w.color, weaponId: w.id, life: w.id === 'ghostraffe' ? 0.22 : 0.14, maxLife: w.id === 'ghostraffe' ? 0.22 : 0.14 };
     game.slashes?.push(slash);
     slash.swallowed=false;slash.cudFired=false;
     const tipX = p.x + Math.cos(angle) * w.range;
@@ -568,7 +596,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if(w.snackPhase && (p.ghostCud||0)>0){
       p.ghostCud--;slash.cudFired=true;SFX.cudSpit();
       const x=p.x+Math.cos(angle)*14,y=p.y+Math.sin(angle)*14;
-      (game.projectiles ||= []).push({from:'player',weaponId:'ghostraffe',kind:'spectralCud',phasing:true,x,y,launchOrigin:{x:p.x,y:p.y},
+      (game.projectiles ||= []).push({from:'player',ownerId:p.id||1,weaponId:'ghostraffe',kind:'spectralCud',phasing:true,x,y,launchOrigin:{x:p.x,y:p.y},
         vx:Math.cos(angle)*330,vy:Math.sin(angle)*330,hit:new Set(),dmg:(w.cudDmg||6)*multiplier*(jackpot?2:1),critical:jackpot,pierce:2,bounces:0,color:'#54ff9f',life:.85});
       particles(x,y,'#54ff9f',7,70);
     }
@@ -713,7 +741,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function nova(radius, damage, knock, critical, burn = 0) {
-    const p = game.player;
+    const p = attacker || game.player;
     const f = game.curFloor;
     for (const e of [...f.enemies]) {
       if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) < radius && hasLineOfSight(f, p.x, p.y, e.x, e.y)) {
@@ -723,19 +751,19 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function firePlayerShot(angle, speed, props) {
-    const p = game.player;
+    const p = attacker || game.player;
     const vx = Math.cos(angle), vy = Math.sin(angle);
     const muzzleX = p.x + 10 * vx, muzzleY = p.y + 10 * vy;
     const clear = hasLineOfSight(game.curFloor, p.x, p.y, muzzleX, muzzleY);
     game.projectiles?.push({
-      from: 'player', weaponId: activeWeapon(p).id, x: clear ? muzzleX : p.x, y: clear ? muzzleY : p.y,
+      from: 'player', ownerId:p.id||1, weaponId: activeWeapon(p).id, x: clear ? muzzleX : p.x, y: clear ? muzzleY : p.y,
       launchOrigin: {x: p.x, y: p.y},
       vx: vx * speed, vy: vy * speed, hit: new Set(), ...props
     });
   }
 
   function shootLaser(w, critical, multiplier, jackpot = false) {
-    const p = game.player;
+    const p = attacker || game.player;
     const f = game.curFloor;
     SFX.laser();
     game.shake = Math.max(game.shake, 4);
@@ -777,7 +805,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function findVineTarget(fromPt, maxRange, exclude = null) {
     const f = game.curFloor;
-    const p = game.player;
+    const p = attacker || game.player;
     const maxTiles = Math.ceil(maxRange / TILE) + 1;
     const nav = getNavigation(f, p);
     const px = fromPt.x - p.x, py = fromPt.y - p.y;
@@ -844,7 +872,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function launchGrassVine(w, critChance, multiplier, jackpot = false) {
-    const p = game.player;
+    const p = attacker || game.player;
     const f = game.curFloor;
     if (!game.vines) return;
     const maxVines = itemLevel(p, 'grass') >= 6 ? 4 : 3;
@@ -884,7 +912,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
     SFX.grassWhip();
     particles(p.x + p.fx * 8, p.y + p.fy * 8, '#5ee663', 5, 65);
-    game.vines.push({
+    game.vines.push({ownerId:p.id||1,
       tipX: p.x + p.fx * 8,
       tipY: p.y + p.fy * 8,
       points: [{ x: p.x, y: p.y }, { x: p.x + p.fx * 8, y: p.y + p.fy * 8 }],
@@ -916,10 +944,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function updateVines(dt) {
     if (!game.vines?.length) return;
     const f = game.curFloor;
-    const p = game.player;
 
     for (let i = game.vines.length - 1; i >= 0; i--) {
-      const v = game.vines[i];
+      const v = game.vines[i], p=owner(v);
       v.life -= dt;
       if (v.life <= 0) {
         game.vines.splice(i, 1);
@@ -1024,7 +1051,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
             if (v.targetKind === 'enemy' && v.target && v.target.hp > 0) {
               const ang = Math.atan2(v.target.y - p.y, v.target.x - p.x);
               const hitDmg = v.dmg * VINE_CHAIN_MULT[Math.min(v.hitsDone, VINE_CHAIN_MULT.length - 1)];
-              damageEnemy(v.target, hitDmg, Math.cos(ang) * v.knock, Math.sin(ang) * v.knock, v.critical, 0, false, true, 'weapon', 'grass');
+              damageEnemy(v.target, hitDmg, Math.cos(ang) * v.knock, Math.sin(ang) * v.knock, v.critical, 0, false, true, 'weapon', 'grass', {owner:p});
               particles(v.tipX, v.tipY, '#5ee663', 5, 85);
               v.hitsDone++;
               if(v.hitsDone===5)recordAchievementEvent(game, 'pentaPierce');
@@ -1098,9 +1125,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function attack() {
-    const p = game.player;
-    if (game.mode !== 'play' || game.paused || attackBlocked(game)) return;
+  function performAttack() {
+    const p = attacker || game.player;
+    if (game.mode !== 'play' || game.paused || attackBlocked(game, p)) return;
     const w = activeWeapon(p);
     game.arrival = null;
 
@@ -1197,7 +1224,6 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function detonateMine(index) {
     if (!game.mines || index < 0 || index >= game.mines.length) return;
     const f = game.curFloor;
-    const p = game.player;
     const [mine] = game.mines.splice(index, 1);
     game.explosions?.push({ x: mine.x, y: mine.y, r: mine.blastR * 1.15, life: 0.4, maxLife: 0.4 });
     game.shake = Math.max(game.shake, 6.5);
@@ -1205,9 +1231,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     particles(mine.x, mine.y, '#ffe169', 10, 110);
     SFX.hexBlast();
     blastCarpentry(mine.x,mine.y,mine.blastR,4);
-    if (p.buff?.id !== 'phase' && dist(p.x, p.y, mine.x, mine.y) < mine.blastR &&
+    for (const p of getLivingPlayers(game)) if (p.buff?.id !== 'phase' && dist(p.x, p.y, mine.x, mine.y) < mine.blastR &&
         hasLineOfSight(f, mine.x, mine.y, p.x, p.y)) {
-      damagePlayer(3, mine, false, 'mine');
+      damagePlayer(3, mine, false, 'mine',p);
       if (game.mode !== 'play') return;
     }
     for (const e of [...f.enemies]) {
@@ -1232,7 +1258,6 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function updateMines(dt) {
     if (!game.mines?.length) return;
     const f = game.curFloor;
-    const p = game.player;
     for (let i = game.mines.length - 1; i >= 0; i--) {
       const mine = game.mines[i];
       if (!mine) continue;
@@ -1246,8 +1271,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         continue;
       }
       let triggered = false;
-      if (p.buff?.id !== 'phase' && dist(p.x, p.y, mine.x, mine.y) < mine.r + 3) triggered = true;
-      else {
+      for (let j=0;j<(game.coop?2:1);j++) {
+        const p=j?game.player2:game.player;
+        if (!p.downed && p.buff?.id !== 'phase' && dist(p.x,p.y,mine.x,mine.y)<mine.r+3) triggered=true;
+      }
+      if (!triggered) {
         for (const e of f.enemies) {
           if (e.hp <= 0 || FLYING_ENEMIES.has(e.type)) continue;
           if (dist(e.x, e.y, mine.x, mine.y) < mine.r + e.size * 0.42) {
@@ -1406,13 +1434,20 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         tiles.splice(i, 1);
       }
     }
+    if (tiles.length || p.poisonGroundT || game.player2?.poisonGroundT) {
+      if (!p.downed) applyBlight(f,p,dt);
+      if (alive(game.player2)) applyBlight(f,game.player2,dt);
+    }
+  }
+
+  function applyBlight(f,p,dt) {
     const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
     const tile = isWalkableTile(f, tx, ty) && f.blightLookup?.get(ty * f.w + tx);
     if (!tile || p.buff?.id === 'phase' || p.shoes === 'hazmat') { p.poisonGroundT = 0; return; }
     p.poisonGroundT = (p.poisonGroundT || 0) - dt;
     if (p.poisonGroundT <= 0) {
       p.poisonGroundT = 0.85;
-      if (damagePlayer(1, tile.permanent ? 'blight' : 'cursedGround', false, 'blight')) {
+      if (damagePlayer(1, tile.permanent ? 'blight' : 'cursedGround', false, 'blight',p)) {
         floatText(p.x, p.y - 22, 'BLIGHT!', '#6be08e');
         particles(p.x, p.y, '#6be08e', 4, 45);
       }
@@ -1452,14 +1487,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
     laser.hitCd -= dt;
     if(laser.hitCd<=0){
-      const tungs=game.tungs,count=1+(tungs?.length||0);
+      const bodies=game.coop?2:1, tungs=game.tungs,count=bodies+(tungs?.length||0);
       let hit=false;
       for(let i=0;i<count;i++){
-        const victim=i===0?game.player:tungs[i-1];
+        const victim=i===0?game.player:i<bodies?game.player2:tungs[i-bodies];
         if(victim.hp<=0||(i>0&&victim.life<=0)||victim.buff?.id==='phase')continue;
         if(pointToSegmentSq(victim.x,victim.y,e.x,originY,laser.endX,laser.endY) <= (9+6.2)**2 &&
            hasLineOfSight(f,e.x,originY,victim.x,victim.y)){
-          hit=true;if(damageTarget(victim,i>0,2,'gravelordBeam'))floatText(victim.x,victim.y-22,'VENOM BEAM!','#b8ffd0');
+          hit=true;if(damageTarget(victim,i>=bodies,2,'gravelordBeam'))floatText(victim.x,victim.y-22,'VENOM BEAM!','#b8ffd0');
         }
       }
       if(hit)laser.hitCd=.35;
@@ -1484,8 +1519,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   // No navigation is requested for a visible Tung, including fleeing species.
   function findAggroTarget(e) {
     const tungs=game.tungs;
-    let best=game.player, bestSq=190*190;
-    if (!tungs || e.grabbing) return best;
+    let best=getNearestLivingPlayer(game,e.x,e.y), bestSq=190*190;
+    if (e.grabbing) {
+      if (game.player.grabbedBy===e) return game.player;
+      if (game.player2?.grabbedBy===e) return game.player2;
+    }
+    if (!tungs) return best;
     for (let i=0;i<tungs.length;i++) {
       const t=tungs[i], sq=(t.x-e.x)**2+(t.y-e.y)**2;
       if(t.hp>0 && t.life>0 && sq<=bestSq && hasLineOfSight(game.curFloor,e.x,e.y,t.x,t.y)) {best=t;bestSq=sq;}
@@ -1495,11 +1534,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function damageTarget(target, isTung, amount, source) {
     if(isTung){if(target.hp<=0||target.hurtFlash>0)return false;damageTung(target,amount);return true;}
-    return damagePlayer(amount,source);
+    return damagePlayer(amount,source,target);
   }
 
   function spawnTung() {
-    const f=game.curFloor,p=game.player,st=sahurStats(p),tungs=game.tungs ||= [];
+    const f=game.curFloor,p=attacker || game.player,st=sahurStats(p),tungs=game.tungs ||= [];
     const inTavern=f.depth===0,cap=inTavern?1:st.maxTungs;
     for(let i=tungs.length-1;i>=0;i--)if(tungs[i].hp<=0||tungs[i].life<=0)tungs.splice(i,1);
     while(tungs.length>=cap){const old=tungs.shift();particles(old.x,old.y,'#c47239',7,70);}
@@ -1617,8 +1656,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function chaseEnemy(e, dt) {
     const f = game.curFloor;
     if((e.stunT||0)>0){e.stunT=Math.max(0,e.stunT-dt);return;}
-    const p = e.isGoldRat ? game.player : findAggroTarget(e);
-    const isTung = p !== game.player;
+    const p = e.isGoldRat ? getNearestLivingPlayer(game,e.x,e.y) : findAggroTarget(e);
+    const isTung = p !== game.player && p !== game.player2;
     const d = dist(e.x, e.y, p.x, p.y);
     if (d > TILE * 13 && e.state === 'idle' && !(e.isGoldRat&&e.hp<e.maxHp)) return;
     const angle = angleTo(e, p);
@@ -2099,10 +2138,19 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
     if (e.grabbing || e.state === 'stunned' || e.state === 'materializing') return;
     if (e.ai === 'thief' && e.state === 'flee') return;
-    if (rollerImmune) return;
+    contact(e,p,angle,rollerImmune);
+    if (game.coop && game.mode==='play' && e.state!=='flee') {
+      const other = p===game.player ? game.player2 : game.player;
+      if (alive(other)) contact(e,other,angleTo(e,other),isRollerProtected(other));
+    }
+  }
+
+  function contact(e,p,angle,rollerImmune) {
+    const f=game.curFloor;
+    if (p.downed || rollerImmune) return;
     if (p.buff?.id === 'phase' || !touchesPlayer(e, p) ||
         !hasLineOfSight(f, e.x, e.y, p.x, p.y)) return;
-    if (!damageTarget(p, isTung, e.dmg, e) || game.mode !== 'play') return;
+    if (!damagePlayer(e.dmg,e,p) || game.mode !== 'play') return;
 
     if (e.ai === 'thief' && e.state !== 'flee') {
       const stealable = [];
@@ -2127,7 +2175,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           if (chosen.id === 'colt') p.reloadTimer = 0;
           if (p.weapons[0] === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
         } else if (chosen.kind === 'gear') {
-          if (p.headgear === 'clover') { p.gambleSafe = false; p.gambleStreak = 0; p.gambleCritTimer = 0; }
+          if (p.headgear === 'clover') for (const body of getLivingPlayers(game)) Object.assign(body,{gambleSafe:false,gambleStreak:0,gambleCritTimer:0});
           p.headgear = null;
           syncMaxHp(p);
         } else if (chosen.kind === 'shoes') {
@@ -2152,19 +2200,23 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       e.hp = Math.min(e.maxHp, e.hp + 3);
       floatText(e.x, e.y - 14, '+3 DRAIN', '#ff4778');
     } else if (e.ai === 'bear') {
+      const {x,y}=p;
       moveWithCollision(f, p, Math.cos(angle) * 18, Math.sin(angle) * 18, 6.2, true);
+      if (game.coop) tether(game,p,x,y);
     }
   }
 
   function updateEnemies(dt) {
     const f = game.curFloor;
     const p = game.player;
-    const landingProtected = protectedOnArrival();
+    const landingProtected = protectedOnArrival() && (!game.coop || protectedOnArrival(game.player2));
+    if (game.player2?.grabbedBy && game.player2.grabbedBy.hp<=0) game.player2.grabbedBy=null;
     if (p?.grabbedBy && (p.grabbedBy.hp <= 0 || !f.enemies.includes(p.grabbedBy))) {
       p.grabbedBy = null;
     }
     for (let i = f.enemies.length - 1; i >= 0; i--) {
       const e = f.enemies[i];
+      scaleEnemy(e,game.coop);
       if (e.hp <= 0) {
         f.enemies.splice(i, 1);
         continue;
@@ -2229,7 +2281,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         e.slowT = Math.max(e.slowT || 0, shot.slow);
         e.burnT = 0;
       }
-      damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, shot.kind==='spectralCud'?'spectralCud':'weapon', shot.weaponId);
+      damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, shot.kind==='spectralCud'?'spectralCud':'weapon', shot.weaponId, {owner:owner(shot)});
       if(shot.kind==='spectralCud'){particles(ix,iy,'#54ff9f',8,85);floatText(ix,iy-12,'SPLAT!','#9cf5b2');}
       if (--shot.pierce <= 0) return true;
     }
@@ -2241,17 +2293,33 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       x:slit.tx*TILE+12+slit.dx*12.5,y:slit.ty*TILE+12+slit.dy*12.5,
       vx:slit.dx*285,vy:slit.dy*285,dmg:12,life:1.5,color:'#ffd452'});SFX.dartFire();
   }
+  function onPlate(plate) {
+    const x=plate.tx*TILE+12,y=plate.ty*TILE+12;
+    const p=getNearestLivingPlayer(game,x,y);
+    return Math.hypot(p.x-x,p.y-y)<13;
+  }
+
   function updateVaultTraps(dt) {
     const f=game.curFloor,p=game.player;
     if(game.paused||game.mode!=='play'||f?.realmId!=='vault')return;
     for(const plate of f.plates){
       plate.cooldown=Math.max(0,plate.cooldown-dt);
       if(plate.windup>0){plate.windup-=dt;if(plate.windup<=0)fireVaultDart(f.slits[plate.slitIdx]);}
-      else if(plate.cooldown<=0&&Math.hypot(p.x-(plate.tx*TILE+12),p.y-(plate.ty*TILE+12))<13){plate.windup=.35;plate.cooldown=1.6;SFX.plateClick();}
+      else if(plate.cooldown<=0&&onPlate(plate)){plate.windup=.35;plate.cooldown=1.6;SFX.plateClick();}
     }
-    if(!f.vaultKey.taken&&Math.hypot(p.x-f.vaultKey.x,p.y-f.vaultKey.y)<15){
+    const keyHolder=getNearestLivingPlayer(game,f.vaultKey.x,f.vaultKey.y);
+    if(!f.vaultKey.taken&&Math.hypot(keyHolder.x-f.vaultKey.x,keyHolder.y-f.vaultKey.y)<15){
+      // Do not trap a partner inside the closing grate or strand them outside.
+      if (game.coop) {
+        const partner=keyHolder===game.player ? game.player2 : game.player;
+        if (partner.x<8*TILE+7) {
+          partner.x=8*TILE+12;
+          partner.y=5*TILE+12;
+          partner.vx=partner.vy=partner.dashTime=0;
+        }
+      }
       f.vaultKey.taken=true;f.hasVaultKey=true;f.ambushActive=true;setPocketGate(f,f.gates[0],true);
-      SFX.grateSlam();game.shake=Math.max(game.shake||0,6);toast('TRAP SPRUNG!','The iron grates slam shut — survive the crypt ambush!');floatText(p.x,p.y-18,'BRASS KEY!','#ffd452');
+      SFX.grateSlam();game.shake=Math.max(game.shake||0,6);toast('TRAP SPRUNG!','The iron grates slam shut — survive the crypt ambush!');floatText(keyHolder.x,keyHolder.y-18,'BRASS KEY!','#ffd452');
       for(const pos of f.ambushAlcoves){const e=makeEnemy('skeleton',pos,f.sourceDepth);Object.assign(e,{hp:Math.max(4,3+f.sourceDepth),maxHp:Math.max(4,3+f.sourceDepth),spd:105,isAmbushMob:true,isInitial:false,isFloorBoss:false});f.enemies.push(e);}refreshHud();
     }
     if(f.ambushActive&&!f.ambushCleared)for(const rs of f.rhythmicSlits){
@@ -2262,7 +2330,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     for(let i=0;i<f.spikes.length;i++){
       const spike=f.spikes[i],state=vaultSpikeState(f.spikeTime,spike.phaseOffset);
       if(i%3===0&&p.x>11*TILE&&state==='up'&&vaultSpikeState(before,spike.phaseOffset)!=='up')SFX.spikeSnap();
-      if(state==='up'&&Math.abs(p.x-(spike.tx*TILE+12))<10&&Math.abs(p.y-(spike.ty*TILE+12))<10)damagePlayer(1,{kind:'vaultSpikes'});
+      if(state==='up') for(let j=0;j<(game.coop?2:1);j++) {
+        const p=j?game.player2:game.player;
+        if(Math.abs(p.x-(spike.tx*TILE+12))<10&&Math.abs(p.y-(spike.ty*TILE+12))<10)damagePlayer(1,{kind:'vaultSpikes'},p);
+      }
     }
   }
 
@@ -2282,7 +2353,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
             vx: t.dx * 290, vy: t.dy * 290, dmg: 12, life: 1.6, color: '#ffd452' });
           SFX.dartFire();
         }
-      } else if (plate.cooldown <= 0 && Math.hypot(p.x - (plate.tx * TILE + 12), p.y - (plate.ty * TILE + 12)) < 13) {
+      } else if (plate.cooldown <= 0 && onPlate(plate)) {
         plate.windup = 0.38;
         plate.cooldown = 1.6;
         SFX.plateClick();
@@ -2291,7 +2362,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function updateSunDart(shot, dt) {
-    const f = game.curFloor, p = game.player, dx = shot.vx * dt, dy = shot.vy * dt;
+    const f = game.curFloor, dx = shot.vx * dt, dy = shot.vy * dt;
     const wall = firstShotWall(f, shot.x, shot.y, dx, dy);
     let best = wall?.time ?? Infinity, target = null;
     // Reuse cached sprite spans and the normal swept wall collision; no extra grid.
@@ -2302,9 +2373,17 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (time < best) { best = time; target = e; }
     }
     const lengthSq = dx * dx + dy * dy;
-    const time = lengthSq ? clamp(((p.x - shot.x) * dx + (p.y - shot.y) * dy) / lengthSq, 0, 1) : 0;
-    if (pointToSegment(p.x, p.y, shot.x, shot.y, shot.x + dx, shot.y + dy) < 8 && time < best) {
-      damagePlayer(1, { kind: shot.isVaultDart ? 'vaultDart' : 'sunDart' });
+    let victim;
+    for (let j=0;j<(game.coop?2:1);j++) {
+      const p=j?game.player2:game.player;
+      if (p.downed) continue;
+      const time = lengthSq ? clamp(((p.x - shot.x) * dx + (p.y - shot.y) * dy) / lengthSq, 0, 1) : 0;
+      if (time < best && pointToSegment(p.x,p.y,shot.x,shot.y,shot.x+dx,shot.y+dy)<8) {
+        victim=p; best=time;
+      }
+    }
+    if (victim) {
+      damagePlayer(1, { kind: shot.isVaultDart ? 'vaultDart' : 'sunDart' },victim);
       return true;
     }
     if (target) {
@@ -2326,7 +2405,6 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function updateProjectiles(dt) {
     const f = game.curFloor;
-    const p = game.player;
     const shots = game.projectiles || [];
     for (let i = shots.length - 1; i >= 0; i--) {
       const shot = shots[i];
@@ -2348,6 +2426,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         shot.vy = Math.sin(next) * speed;
       }
       const x = shot.x + shot.vx * dt, y = shot.y + shot.vy * dt;
+      const p=getNearestLivingPlayer(game,x,y);
       const origin = shot.launchOrigin || shot;
       const dx = x - origin.x, dy = y - origin.y;
       if(shot.phasing&&(x<0||y<0||x>=f.w*TILE||y>=f.h*TILE)){shots.splice(i,1);continue;}
@@ -2379,7 +2458,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         if (p.shoes === 'hazmat' && (shot.kind === 'acid' || shot.kind === 'venom')) {
           floatText(p.x, p.y - 16, 'HAZMAT BLOCK!', '#f5cc2e');
         } else {
-          const damaged = damagePlayer(shot.dmg, shot);
+          const damaged = damagePlayer(shot.dmg, shot,p);
           if (damaged && shot.kind === 'venom' && !hasSlowImmunity(p)) p.slowTimer = Math.max(p.slowTimer, 1.8);
           if (damaged && shot.kind === 'acid' && p.poisonTimer <= 0) {
             p.poisonTimer = 4;
@@ -2413,20 +2492,24 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function updateEmberVents(dt) {
-    const f=game.curFloor,p=game.player;
+    const f=game.curFloor;
     if(game.paused||game.mode!=='play'||!f?.emberVents?.length)return;
     for(const vent of f.emberVents) {
       const old=vent.phase;
       vent.timer=(vent.timer+dt)%vent.period;
       vent.phase=vent.timer<2.5?'idle':vent.timer<3.5?'warn':'burst';
       if(vent.phase==='warn'&&old!=='warn')SFX.ventHiss();
-      const inside=(p.x-vent.x)**2+(p.y-vent.y)**2<vent.r**2;
-      if(vent.phase==='burst'&&inside&&p.buff?.id!=='phase') {
-        if(!vent.playerInside)vent.playerTick=0;
-        vent.playerTick=(vent.playerTick||0)-dt;
-        if(vent.playerTick<=0){vent.playerTick=.6;damagePlayer(2,'emberVent');if(game.mode!=='play')return;}
-        vent.playerInside=true;
-      } else vent.playerInside=false;
+      for (let j=0;j<(game.coop?2:1);j++) {
+        const p=j?game.player2:game.player;
+        const clock=j?(vent.partner ||= {}):vent;
+        const inside=(p.x-vent.x)**2+(p.y-vent.y)**2<vent.r**2;
+        if(vent.phase==='burst'&&inside&&p.buff?.id!=='phase') {
+          if(!clock.playerInside)clock.playerTick=0;
+          clock.playerTick=(clock.playerTick||0)-dt;
+          if(clock.playerTick<=0){clock.playerTick=.6;damagePlayer(2,'emberVent',p);if(game.mode!=='play')return;}
+          clock.playerInside=true;
+        } else clock.playerInside=false;
+      }
       vent.enemyTicks ||= new WeakMap();
       for(const e of [...f.enemies]) {
         if(e.hp<=0||FLYING_ENEMIES.has(e.type))continue;
@@ -2441,7 +2524,6 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function updateHexes(dt) {
     const f = game.curFloor;
-    const p = game.player;
     for (let i = (game.hexes || []).length - 1; i >= 0; i--) {
       const hex = game.hexes[i];
       hex.life -= dt;
@@ -2453,8 +2535,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       particles(hex.x, hex.y, '#ffe169', 12, 120);
       SFX.hexBlast();
       blastCarpentry(hex.x,hex.y,hex.r,hex.dmg);
-      if (p.buff?.id !== 'phase' && dist(p.x, p.y, hex.x, hex.y) < hex.r + 4 &&
-          hasLineOfSight(f, hex.x, hex.y, p.x, p.y)) damagePlayer(hex.dmg, hex);
+      for (const p of getLivingPlayers(game)) if (p.buff?.id !== 'phase' && dist(p.x, p.y, hex.x, hex.y) < hex.r + 4 &&
+          hasLineOfSight(f, hex.x, hex.y, p.x, p.y)) damagePlayer(hex.dmg, hex,p);
       if (game.mode !== 'play') return;
     }
   }

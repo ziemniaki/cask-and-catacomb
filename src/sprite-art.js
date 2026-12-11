@@ -21,18 +21,23 @@ export function defineSprites(sprite) {
     o: '#15101c', s: '#f0c49b', e: '#1b1424', h: '#5a3822',
     c: '#3d5875', d: '#253548', b: '#87542b', g: '#e0a94c', l: '#4c3224'
   };
-  legacySprite('player0', player, [
+  const partner = {...player, c:"#9e2a3b", d:"#5e1624", h:"#d9c9a3", g:"#ffe066", b:"#4a2c1d"};
+  const walk0 = [
     '.....oooooo.....', '....ohhhhhho....', '...ohssssssho...', '...osesssseso...',
     '...osssssssso...', '....oossssoo....', '...ooccccccoo...', '..oocccggcccoo..',
     '..ooccccccccoo..', '...oobbbbbboo...', '...ooddddddoo...', '...oodd..ddoo...',
     '...ooll..lloo...', '...ooo....ooo...'
-  ]);
-  legacySprite('player1', player, [
+  ];
+  legacySprite('player0', player, walk0);
+  legacySprite('player2_0', partner, walk0);
+  const walk1 = [
     '................', '.....oooooo.....', '....ohhhhhho....', '...ohssssssho...',
     '...osesssseso...', '...osssssssso...', '....oossssoo....', '...ooccccccoo...',
     '..oocccggcccoo..', '..ooccccccccoo..', '...oobbbbbboo...', '...ooddddddoo...',
     '..oollo..oollo..', '..oooo....oooo..'
-  ]);
+  ];
+  legacySprite('player1', player, walk1);
+  legacySprite('player2_1', partner, walk1);
 
   const invaderPal = {
     o: '#12050a', s: '#c98e89', e: '#ff243c', h: '#290e14',

@@ -1,9 +1,9 @@
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=10';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=11';
 import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=36';
-import { SPRITES } from './sprites.js?v=34';
+import { SPRITES } from './sprites.js?v=35';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=95';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=96';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -986,6 +986,40 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       }
     }
 
+    drawBody(game,p,playerX,playerY);
+    if (game.coop && game.player2) {
+      drawBody(game,game.player2,game.player2.x,game.player2.y);
+      const door=game.waitingDoor;
+      if (door) {
+        ctx.save();
+        circle('#24192c',door.x,door.y-18,9+Math.sin(time*5));
+        ctx.textAlign='center';
+        ctx.font='9px monospace';
+        ctx.fillStyle='#ffe678';
+        ctx.fillText('1/2',door.x,door.y-15);
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawBody(game,p,playerX,playerY) {
+    const time=game.time;
+    if (game.coop) {
+      circle(p.id===2?'#ff5470':'#5ef2ff',playerX,playerY+8,2.4);
+      if (p.downed) {
+        ctx.save();
+        circle('#211725bb',playerX,playerY,10);
+        ctx.strokeStyle='#ffe678';
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.arc(playerX,playerY,10,-Math.PI/2,Math.PI*(p.reviveT-.5));
+        ctx.stroke();
+        rect('#ffe678',playerX-4,playerY-1,8,2);
+        rect('#ffe678',playerX-1,playerY-4,2,8);
+        ctx.restore();
+        return;
+      }
+    }
     if (p.grabbedBy && p.grabbedBy.hp > 0) {
       ctx.save();
       ctx.strokeStyle = '#cad4e6';
@@ -1037,7 +1071,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (p.buff?.id === 'phase') ctx.globalAlpha = 0.55;
     else if (p.invuln > 0 && (reducedMotion.matches || Math.floor(time * 24) % 2 === 0)) ctx.globalAlpha = 0.45;
     if (p.fx < -0.05) ctx.scale(-1, 1);
-    drawSprite('player' + Math.floor(p.walkAnim) % 2, 0, 0);
+    drawSprite((p.id===2?'player2_':'player') + Math.floor(p.walkAnim) % 2, 0, 0);
     drawShoes(p.shoes);
     if (p.headgear) drawSprite(HEADGEAR[p.headgear].sprite, 0, -3);
     const showCrown = p.crownLevel >= MAX_ITEM_LEVEL || p.crownShowTimer > 0;
@@ -1051,10 +1085,13 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     ctx.translate(5, 1);
     if (p.swingAnim > 0) ctx.rotate(0.9);
     const heldW = activeWeapon(p);
-    const vineOut = heldW.id === 'grass' && game.vines?.length > 0;
+    let vineOut=false;
+    if (heldW.id==='grass' && game.vines) for (const vine of game.vines) {
+      if ((vine.ownerId||1)===(p.id||1)) { vineOut=true; break; }
+    }
     let ghostOut=false;
     if(heldW.id==='ghostraffe' && game.slashes)for(let i=0;i<game.slashes.length;i++){
-      if(game.slashes[i].weaponId==='ghostraffe' && game.slashes[i].life>0){ghostOut=true;break;}
+      if((game.slashes[i].ownerId||1)===(p.id||1) && game.slashes[i].weaponId==='ghostraffe' && game.slashes[i].life>0){ghostOut=true;break;}
     }
     if (!vineOut && !ghostOut) {
       const ws = heldW.id === 'icehammer' ? 18 : heldW.id === 'ghostraffe' ? 15 : 13;
@@ -1331,7 +1368,9 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if(p.pourId==='black_bile'&&floor.depth===1)lamp*=.80;
     if(p.hasSunlitDew)lamp*=SUNLIT_DEW_PASSIVE.lampMult;
     if (!reducedMotion.matches) lamp += Math.sin(time * 13) * 2.5;
-    glow(playerX, playerY, lamp);
+    glow(playerX, playerY, p.downed ? 24 : lamp);
+    const partner=game.player2;
+    if (game.coop && partner) glow(partner.x,partner.y,partner.downed ? 24 : lamp);
     if(floor.crownStairs&&isWearingLegendaryCrown(p))glow(floor.crownStairs.x,floor.crownStairs.y,60,.75);
     if(floor.royalPortal?.active)glow(floor.royalPortal.x,floor.royalPortal.y,85,.85);
     if (floor.gravelordShrine && floor.gravelordShrine.state !== 'done') glow(floor.gravelordShrine.x, floor.gravelordShrine.y, 52, 0.6);
@@ -1540,6 +1579,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   function draw(game, {fieldOfView = 100, compassArrows = true} = {}, previous, fraction = 1) {
     if (!width || !height) return;
     zoom = clamp(Math.min(width, height) / 240, 1.35, 2.75) * 100 / fieldOfView;
+    game.viewW=width/zoom;
+    game.viewH=height/zoom;
+    if (game.coop) zoom*=game.cam.zoom;
+    ctx.imageSmoothingEnabled=false;
     const f = game.curFloor;
     rect(f?.realmId==='vault'?'#140e0b':f?.daylight?'#154a7d':'#07050a', 0, 0, width, height);
     if (!f || !game.player) return;

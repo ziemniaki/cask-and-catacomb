@@ -1,32 +1,35 @@
-import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=91';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=1';
+export * from './coop.js?v=1';
+import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=1';
+import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=92';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=7';
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=36';
-import { createAchievementUI } from './ui.js?v=38';
-import { bindHud } from './hud.js?v=109';
+import { createAchievementUI } from './ui.js?v=39';
+import { bindHud } from './hud.js?v=110';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=111';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=112';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=102';
+import { createCombat } from './combat.js?v=103';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=36';
-import { bindInputs } from './input.js?v=88';
-import { createRenderer } from './render.js?v=103';
-import { buildAllSprites } from './sprites.js?v=34';
+import { bindInputs } from './input.js?v=89';
+import { createRenderer } from './render.js?v=104';
+import { buildAllSprites } from './sprites.js?v=35';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   generateVaultPocketFloor, setPocketGate, generateMeadowPocketFloor, createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=95';
+} from './world.js?v=96';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
   'ledger', 'playerName', 'pocketRetreat', 'pauseSettings', 'pauseHighScore', 'pause-trophies', 'nextName', 'endSettingsToggle', 'shady-confirm', 'shadyYes', 'shadyNo',
   'gameCanvas', 'hud', 'touchControls', 'titleOverlay', 'endOverlay', 'endAttackHint',
-  'healthIcon', 'hpText', 'fpsCounter',
+  'partnerStatus', 'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
   'soulSlot', 'dewSlot', 'vaultRelicSlot', 'vaultKeySlot', 'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
   'lampPill', 'headPill', 'shoePill', 'crownPill', 'jewelPill', 'sovereignBadge', 'buffBanner', 'buffName',
@@ -43,6 +46,7 @@ let activeSince = null;
 let elapsedMs = 0;
 let displayedSeconds = -1;
 const game = {
+  coop:false, coopRun:false, player2:null, cam:{x:0,y:0,zoom:1},
   returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(), vaultTargetFloor: rollVaultTargetFloor(),
   achievements: createAchievementState(),
   playerName, invasionRun: Math.random() < 0.10, invasionFloor: randInt(1, FINAL_DEPTH),
@@ -85,7 +89,15 @@ const combat = createCombat(game, {
   particles: spawnParticles, floatText, toast, refreshHud, syncMaxHp, gameOver: killer => finishRun(false, killer)
 });
 const input = bindInputs({
-  bindings: () => preferences.keys,
+  bindings: () => game.keyboard || preferences.keys,
+  partner: () => game.coop ? (game.controls ??= loadControls()).p2 : null,
+  partnerAction(action) {
+    const p = game.player2;
+    if (!alive(p)) return;
+    if (action === 'attack') combat.attack(p);
+    if (action === 'dash') combat.dash(input.movement(2),p);
+    if (action === 'interact') interact(p);
+  },
   playing: () => game.mode === 'play' && !game.paused,
   paused: () => game.mode === 'play' && game.paused, togglePause, resume: () => setPaused(false),
   confirming: () => Boolean(game.pendingShrine || game.shadyOffer), cancelConfirmation: () => game.shadyOffer ? answerShady(false) : setPaused(false),
@@ -244,7 +256,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    hasVaultRelic: false, vaultAegisCharges: 0, hasSunlitDew: false, sunlitDewCharges: 0, weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    id:1, downed:false, reviveT:0, hasVaultRelic: false, vaultAegisCharges: 0, hasSunlitDew: false, sunlitDewCharges: 0, weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -258,7 +270,8 @@ function createPlayer() {
   };
 }
 
-function syncMaxHp(p) {
+function syncMaxHp(p, mirror=true) {
+  if (mirror && game.coop && game.player2) syncMaxHp(p===game.player ? game.player2 : game.player,false);
   const prevMax = p.maxHp;
   let bonus = 0;
   if (p.headgear === 'helmet') {
@@ -276,7 +289,7 @@ function syncMaxHp(p) {
   if(p.hasVaultRelic)bonus+=VAULT_RELIC_PASSIVE.normalMaxHp;
   bonus += Math.min(MAX_CROWN_JEWELS,p.crownJewels||0);
   p.maxHp = p.ultra ? 1 : BASE_HP + bonus;
-  if (p.maxHp > prevMax) p.hp += (p.maxHp - prevMax);
+  if (!p.downed && p.maxHp > prevMax) p.hp += (p.maxHp - prevMax);
   p.hp = Math.min(p.maxHp, p.hp);
 }
 
@@ -327,6 +340,9 @@ function positionPlayer(position) {
   game.player.dashTime = 0;
   game.player.vx = 0;
   game.player.vy = 0;
+  placePartner(game);
+  Object.assign(game.cam,{x:game.camX,y:game.camY,zoom:1});
+  game.waitingDoor = null;
 }
 
 function returnViaRoyalPortal() {
@@ -348,10 +364,12 @@ const POCKET_EFFECTS = ['projectiles', 'puddles', 'hexes', 'iceBursts', 'vines',
   'slashes', 'beams', 'spawners', 'particles', 'floatingTexts', 'horrorEyes', 'mines', 'tungs'];
 
 function enterPocketRealm(portal) {
+  if (game.coop && portal && !getDoorOccupancy(game,portal.x,portal.y).ready) return false;
   const realm = POCKET_REALMS[portal?.realmId];
   if (!realm || portal.cleared || game.returnFloor) return false;
   const p = game.player;
-  const saved = game.returnFloor = { floor: game.curFloor, x: p.x, y: p.y, portal, effects: {} };
+  const origin=p.downed ? game.player2 : p;
+  const saved = game.returnFloor = { floor: game.curFloor, x: origin.x, y: origin.y, portal, effects: {} };
   // Suspend dungeon hazards and summons; they must never leak across the portal.
   for (const key of POCKET_EFFECTS) { saved.effects[key] = game[key]; game[key] = []; }
   if (p.grabbedBy) p.grabbedBy.grabbing = false;
@@ -370,7 +388,12 @@ function enterPocketRealm(portal) {
   return true;
 }
 
-function exitPocketRealm() {
+function exitPocketRealm(retreat=false) {
+  if (game.coop && !retreat) {
+    const f=game.curFloor;
+    const at = point => point && getDoorOccupancy(game,point.x,point.y).ready;
+    if (!at(f.returnPortal) && !at(f.exitPortal)) return false;
+  }
   const saved = game.returnFloor;
   if (!saved) return false;
   const pocket = game.curFloor;
@@ -419,6 +442,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   game.hitStop = 0;
   game.horrorFlicker = 0;
   game.nextInteraction = game.time + 0.18;
+  const carried = p.downed, partnerCarried=game.player2?.downed;
   positionPlayer(ascending && depth===10 && f.crownReturnPos ? f.crownReturnPos : ascending ? f.spawnDown : f.spawnUp);
 
   game.arrival = depth > 0 ? {x: p.x, y: p.y, until: game.time + 1.5} : null;
@@ -444,7 +468,11 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
         SFX.coin();
         floatText(p.x, p.y - 26, 'ROYAL TRIBUTE +' + tribute + 'g!', '#ffd84d');
       }
-      const healed = Math.min(4, p.maxHp - p.hp);
+      if (game.coop && !partnerCarried) {
+        const partner=game.player2;
+        partner.hp=Math.min(partner.maxHp,partner.hp+4);
+      }
+      const healed = carried ? 0 : Math.min(4, p.maxHp - p.hp);
       p.hp += healed;
       if (healed > 0) floatText(p.x, p.y - 14, '+' + healed + ' HP', '#59ff88');
       announceLocation('THE TAVERN', 'The barkeep pours a tonic. The Reliquary awaits in the depths.');
@@ -504,6 +532,7 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   recordAchievementEvent(game, 'coinsChange');
   const p = game.player;
   lastEntry = {
+    coop: !!game.coopRun,
     id: globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random(),
     name: playerName, mode: p.ultra ? 'ultra' : 'normal',
     depth: game.maxDepth,
@@ -578,6 +607,8 @@ function startNewRun() {
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
     coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, floors: [], player: createPlayer()
   });
+  game.coopRun = game.coop;
+  game.player2 = game.coop ? createPlayer2(game.player) : null;
   game.unpaidTab=loadUnpaidTab(game.player.ultra?'ultra':'normal');
   elapsedMs = 0;
   activeSince = null;
@@ -622,8 +653,10 @@ function pickupPrompt(pickup, player) {
   return player[playerKey] === id ? nextTier(name, level) : 'Wear ' + tierName(name, level);
 }
 
-function findInteraction() {
-  const f = game.curFloor, p = game.player;
+const transitions = new Set(['down','up','crownStairs','royalPortal','pocketEnter','pocketExit']);
+function findInteraction(p = game.player) {
+  if (p.downed) return null;
+  const f = game.curFloor;
   let best = null;
   let bestDistance = Infinity;
   function consider(type, point, range, label, icon, available = true) {
@@ -631,9 +664,10 @@ function findInteraction() {
     const targetY = point.counterY !== undefined && p.y >= 4*TILE ? point.counterY : point.y;
     const distance = dist(p.x, p.y, point.x, targetY);
     // Prefer a usable action. Within the same priority, keep the closest target.
-    if (distance >= range || (available === best?.available && distance >= bestDistance)) return;
+    if ((game.coop && transitions.has(type) ? distance > 34 : distance >= range) || (available === best?.available && distance >= bestDistance)) return;
     if(type!=='vaultGate' && !hasLineOfSight(f, p.x, p.y, point.x, point.interactY ?? targetY)) return;
     best = { type, ref: point, label, icon, available };
+    if (game.coop) best.actorId=p.id;
     bestDistance = distance;
   }
   if(f.portals){for(const pt of f.portals)if(!pt.cleared)consider('pocketEnter',pt,30,pt.label,pt.icon);}
@@ -689,13 +723,32 @@ function findInteraction() {
   for (const cat of f.cats) {
     if (cat.petCd <= 0) consider('cat', cat, 26, 'Pet ' + cat.name, 'cat');
   }
+  if (game.coop && best?.available && transitions.has(best.type)) {
+    const occ = getDoorOccupancy(game,best.ref.x,best.ref.y);
+    if (occ.livingCount === 2) {
+      best.waiting = !occ.ready;
+      const verb = best.type === 'down' ? 'Descend' : best.type === 'up' ? 'Ascend' :
+        best.type === 'pocketExit' || best.type === 'royalPortal' ? 'Return' : 'Enter';
+      best.label = best.waiting ? 'Waiting for P'+occ.waitingForIds[0]+' (1/2)' : verb+' Together (2/2)';
+    }
+  }
   if (best?.type === 'pickup') best.label = pickupPrompt(best.ref, p);
   return best;
 }
 
 function updatePrompt() {
-  const interaction = game.mode === 'play' && !game.paused ? findInteraction() : null;
+  const playing = game.mode === 'play' && !game.paused;
+  let interaction = playing ? findInteraction() : null;
+  if (playing && game.coop && game.player2) {
+    const second = findInteraction(game.player2);
+    if (!interaction || second?.waiting) interaction = second;
+    game.waitingDoor = interaction?.waiting ? interaction.ref : null;
+  }
   const label = interaction?.label || '';
+  if (playing && game.coop) {
+    const actor = interaction && interaction.actorId===2 ? 'p2':'p1';
+    if (game.controls) ui.interactKey.textContent = keyLabel(game.controls[actor].interact);
+  }
   const icon = interaction?.icon || 'box';
   const src = ['ui_pour','ui_portal','item_dew','ui_vault_portal','item_vaultkey','item_vaultrelic'].includes(icon) ? spriteIconUrl(icon) : './assets/hud/controls/' + icon + '.png?v=2';
   if (ui.interactGlyph.getAttribute('src') !== src) {
@@ -708,9 +761,9 @@ function updatePrompt() {
   if (ui.btnInteract.disabled !== disabled) ui.btnInteract.disabled = disabled;
 }
 
-function petCat(cat) {
+function petCat(cat, p = game.player) {
   if (cat.petCd > 0) return;
-  const p = game.player;
+
   recordAchievementEvent(game, 'catPet', {cat});
   cat.petCd = 4;
   SFX.catPurr();
@@ -728,7 +781,7 @@ function petCat(cat) {
 }
 
 function swapWeapon() {
-  const p = game.player;
+  const p = game.player.downed ? game.player2 : game.player;
   if (!p.weapons[1]) {
     floatText(p.x, p.y - 16, '1 WEAPON ONLY', '#b8a8c9');
     return;
@@ -757,7 +810,7 @@ function upgradeOwnedItem(p, id, def, f, index) {
   }
   const next = cur + 1;
   p.itemLevels[id] = next;
-  if (id === 'clover' && p.headgear === 'clover' && !p.gambleSafe) rollGambleSafe(p);
+  if (id === 'clover' && p.headgear === 'clover') for (const body of getLivingPlayers(game)) if (!body.gambleSafe) rollGambleSafe(body);
   recordAchievementEvent(game, 'upgrade', {id});
   syncMaxHp(p);
   if (id === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
@@ -769,8 +822,8 @@ function upgradeOwnedItem(p, id, def, f, index) {
   toast(upgradedName, def.upgrades[next - 2]);
 }
 
-function usePickup(pickup) {
-  const f = game.curFloor, p = game.player;
+function usePickup(pickup, p = game.player) {
+  const f = game.curFloor;
   const index = f.pickups.indexOf(pickup);
   if (index < 0) return;
   if (pickup.kind === 'weapon') {
@@ -797,6 +850,14 @@ function usePickup(pickup) {
           p.reloadTimer = 0;
         }
       }
+      if (game.coop) {
+        const partner = p===game.player ? game.player2 : game.player;
+        if (w.id==='colt') partner.coltAmmo=getWeaponStats(p,'colt').maxAmmo;
+        if (!p.weapons.includes('ghostraffe')) partner.ghostCud=0;
+        if (!p.weapons.includes('laser')) partner.instability=0;
+        if (!p.weapons.includes('flame')) partner.heat=0;
+        if (!p.weapons.includes('colt')) partner.reloadTimer=0;
+      }
       if (w.id === 'colt') p.coltAmmo = getWeaponStats(p, 'colt').maxAmmo;
       SFX.pickup();
       recordAchievementEvent(game, 'equip', {kind:'weapon'});
@@ -812,8 +873,10 @@ function usePickup(pickup) {
     } else {
       p[playerKey] = item.id;
       if (pickup.kind === 'gear') {
-        if (previous === 'clover') { p.gambleSafe = false; p.gambleStreak = 0; p.gambleCritTimer = 0; }
-        if (item.id === 'clover') { rollGambleSafe(p); p.gambleStreak = 0; }
+        for (const body of game.coop ? [game.player,game.player2] : [p]) {
+          if (previous === 'clover') Object.assign(body,{gambleSafe:false,gambleStreak:0,gambleCritTimer:0});
+          if (item.id === 'clover') { rollGambleSafe(body); body.gambleStreak=0; }
+        }
       }
       recordAchievementEvent(game, 'equip', {kind: pickup.kind});
       syncMaxHp(p);
@@ -892,11 +955,12 @@ function spawnRelicUpgrade(f,p,point) {
   f.pickups.push({...reward,lucky:true,x:point.x-18,y:point.y+12,bob:0});
 }
 
-function interact() {
-  if (game.time < game.nextInteraction) return;
-  const interaction = findInteraction();
+function interact(p = game.player) {
+  if (game.time < game.nextInteraction || p.downed) return;
+  const interaction = findInteraction(p);
   if (!interaction) return;
-  const f = game.curFloor, p = game.player;
+  if (interaction.waiting) { toast(interaction.label,'Stand together at the same entrance.'); return; }
+  const f = game.curFloor;
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
   if(interaction.type==='pocketEnter'){enterPocketRealm(interaction.ref);return;}
   if(interaction.type==='pocketExit'){exitPocketRealm();return;}
@@ -909,7 +973,8 @@ function interact() {
     const chest=f.vaultChest;if(chest.opened)return;chest.opened=true;f.cleared=true;
     const gold=280+(f.sourceDepth||2)*45;game.coins+=gold;
     if(!p.hasVaultRelic){p.hasVaultRelic=true;syncMaxHp(p);}
-    p.vaultAegisCharges=VAULT_AEGIS_CHARGES;spawnRelicUpgrade(f,p,chest);
+    for (const body of getLivingPlayers(game)) body.vaultAegisCharges=VAULT_AEGIS_CHARGES;
+    spawnRelicUpgrade(f,p,chest);
     SFX.victory();spawnParticles(chest.x,chest.y,'#ffd452',18,120);
     toast('GILDED AEGIS CLAIMED','+'+gold+'g, glowing 1-hit Aegis barrier & permanent +15% Gold / +10% Crit / +1 Atk!');
     recordAchievementEvent(game,'vaultCleared',{hasBothRelics:Boolean(p.hasSunlitDew&&p.hasVaultRelic)});refreshHud();updatePrompt();return;
@@ -919,7 +984,7 @@ function interact() {
     if(shrine.locked){toast('VINE-SEALED SHRINE','Defeat the Meadow Wardens first.');return;}
     if(shrine.opened)return;
     shrine.opened=true;const gold=250+(f.sourceDepth||2)*40;game.coins+=gold;
-    p.hasSunlitDew=true;p.sunlitDewCharges=SUNLIT_DEW_CHARGES;
+    p.hasSunlitDew=true;for (const body of getLivingPlayers(game)) body.sunlitDewCharges=SUNLIT_DEW_CHARGES;
     spawnRelicUpgrade(f,p,shrine);
     SFX.victory();spawnParticles(shrine.x,shrine.y,'#4ad4ff',18,120);
     toast('SUNLIT DEW CLAIMED','+'+gold+'g, 1-hit glowing Dew barrier & permanent +20% Light / +8% Spd / +1 Atk!');
@@ -1002,14 +1067,14 @@ function interact() {
     floatText(p.x, p.y - 16, '-' + offer.cost + ' HP', '#ff3d5c');
     spawnParticles(p.x, p.y, '#b81d38', 14, 95);
     if (offer.kind === 'elixir') {
-      applyMagicBonus();
+      applyMagicBonus(null,p);
     } else {
       const traded = { kind: offer.kind, x: p.x, y: p.y + 10, bob: 0 };
       if (offer.kind === 'weapon') traded.weaponId = offer.id;
       if (offer.kind === 'gear') traded.gearId = offer.id;
       if (offer.kind === 'shoes') traded.shoeId = offer.id;
       f.pickups.push(traded);
-      usePickup(traded);
+      usePickup(traded,p);
     }
     refreshHud();
     updatePrompt();
@@ -1043,14 +1108,14 @@ function interact() {
       game.toastTimer += 1.8;
     }
   } else if (interaction.type === 'cat') {
-    petCat(interaction.ref);
+    petCat(interaction.ref,p);
     updatePrompt();
-  } else if (interaction.type === 'pickup') usePickup(interaction.ref);
+  } else if (interaction.type === 'pickup') usePickup(interaction.ref,p);
 }
 
-function applyMagicBonus(bonusId = null) {
+function applyMagicBonus(bonusId = null, p = game.player) {
   const bonus = (bonusId && MAGIC_BONUSES.find(b => b.id === bonusId)) || pick(MAGIC_BONUSES);
-  const p = game.player;
+
   recordAchievementEvent(game, 'elixirDrink', {hadActiveBuff: Boolean(p.buff?.timer > 0)});
   const color = game.potionColors?.[bonus.id]?.body || bonus.color;
 
@@ -1088,8 +1153,8 @@ function applyMagicBonus(bonusId = null) {
   refreshHud();
 }
 
-function updatePlayer(dt) {
-  const f = game.curFloor, p = game.player;
+function updatePlayer(dt, p = game.player) {
+  const f = game.curFloor;
   if (resolveWallStuck(f, p, PLAYER_RADIUS)) {
     p.vx = 0;
     p.vy = 0;
@@ -1112,7 +1177,7 @@ function updatePlayer(dt) {
     if (Math.random() < 0.1) spawnParticles(p.x, p.y - 2, '#6eff54', 1, 22);
     if (p.poisonTimer === 0 && p.shoes !== 'hazmat') {
       floatText(p.x, p.y - 22, 'POISON -1', '#6eff54');
-      combat.damagePlayer(1, {kind: 'poison', ownerName: p.poisonOwner}, true);
+      combat.damagePlayer(1, {kind: 'poison', ownerName: p.poisonOwner}, true, 'other', p);
       if (game.mode !== 'play') return;
     }
   }
@@ -1148,7 +1213,7 @@ function updatePlayer(dt) {
     }
   }
 
-  const rawMove = input.movement();
+  const rawMove = input.movement(p.id);
   const drunk = isMovementInverted(p);
   const x = drunk ? -rawMove.x : rawMove.x;
   const y = drunk ? -rawMove.y : rawMove.y;
@@ -1157,7 +1222,7 @@ function updatePlayer(dt) {
     p.fx = x;
     p.fy = y;
   }
-  if (p.freezeTimer <= 0 && input.attacking() && activeWeapon(p).level >= MAX_ITEM_LEVEL) combat.attack();
+  if (p.freezeTimer <= 0 && input.attacking(p.id) && activeWeapon(p).level >= MAX_ITEM_LEVEL) combat.attack(p);
   if (game.mode !== 'play') return;
 
   const rStats = rollerStats(p);
@@ -1175,7 +1240,7 @@ function updatePlayer(dt) {
     p.vy = p.dashVy;
     if (p.shoes === 'jordans') combat.smashPropsAlong(prevX, prevY, prevX+dx, prevY+dy);
     moveWithCollision(f, p, dx, dy, PLAYER_RADIUS, true);
-    if (p.shoes === 'jordans') combat.dashStrike(prevX, prevY);
+    if (p.shoes === 'jordans') combat.dashStrike(prevX, prevY,p);
     p.dashTime = Math.max(0, p.dashTime - dt);
     if (Math.random() < 0.55) {
       const trailColor = p.shoes === 'jordans' ? (Math.random() < 0.5 ? '#ff3b4f' : '#ffffff') : '#6be8ff';
@@ -1267,6 +1332,7 @@ function updatePlayer(dt) {
     p.dashTime = 0;
   }
 
+  if (game.coop) return;
   game.camX += (p.x - game.camX) * Math.min(1, dt * 10);
   game.camY += (p.y - game.camY) * Math.min(1, dt * 10);
   if(f.royalPortal?.active&&dist(p.x,p.y,f.royalPortal.x,f.royalPortal.y)<16) {
@@ -1345,17 +1411,23 @@ function updateAmbience(dt) {
       cat.vy = Math.sin(angle) * speed;
     }
     moveWithCollision(f, cat, cat.vx * dt, cat.vy * dt, 6, true);
-    if (cat.petCd <= 0 && dist(p.x, p.y, cat.x, cat.y) < 16 &&
-        hasLineOfSight(f, p.x, p.y, cat.x, cat.y)) petCat(cat);
+    const visitor=getNearestLivingPlayer(game,cat.x,cat.y);
+    if (cat.petCd <= 0 && dist(visitor.x, visitor.y, cat.x, cat.y) < 16 &&
+        hasLineOfSight(f, visitor.x, visitor.y, cat.x, cat.y)) petCat(cat,visitor);
   }
 }
 
 function updatePickups(dt) {
-  const f = game.curFloor, p = game.player;
-  const hatMagnet = p.headgear === 'hat' ? (itemLevel(p, 'hat') >= 4 ? 115 : 72) : 48;
-  const magnet = hatMagnet + (p.buff?.id === 'catward' ? 40 : 0);
+  const f = game.curFloor;
   for (let i = f.pickups.length - 1; i >= 0; i--) {
     const item = f.pickups[i];
+    let p = getNearestLivingPlayer(game,item.x,item.y);
+    if (game.coop && item.kind==='heart' && p.hp>=p.maxHp) {
+      const other=p===game.player ? game.player2 : game.player;
+      if (alive(other)) p=other;
+    }
+    const hatMagnet = p.headgear === 'hat' ? (itemLevel(p, 'hat') >= 4 ? 115 : 72) : 48;
+    const magnet = hatMagnet + (p.buff?.id === 'catward' ? 40 : 0);
     item.bob = (item.bob || 0) + dt * 4;
     if (item.arcT !== undefined) item.arcT = Math.min(item.arcDuration, item.arcT + dt);
     const yoink = item.yoinked === true && canGhostYoink(p,item);
@@ -1459,7 +1531,7 @@ function updatePickups(dt) {
       refreshHud();
     } else if (item.kind === 'vial' && d < (yoink ? 16 : 15)) {
       f.pickups.splice(i, 1);
-      applyMagicBonus(item.bonusId);
+      applyMagicBonus(item.bonusId,p);
     }
   }
 }
@@ -1479,6 +1551,13 @@ function updateEffects(dt) {
   if (game.horrorEyes.length) game.horrorEyes = game.horrorEyes.filter(eye => dist(p.x, p.y, eye.x, eye.y) >= 58);
 }
 
+function revived(p) {
+  SFX.victory();
+  spawnParticles(p.x,p.y,'#ffe678',14,100);
+  floatText(p.x,p.y-18,'REVIVED!','#ffe678');
+  refreshHud();
+}
+
 function update(dt) {
   if (game.paused) return;
   game.time += dt;
@@ -1496,7 +1575,29 @@ function update(dt) {
   game.shake = Math.max(0, game.shake - dt * 24);
   game.horrorFlicker = Math.max(0, game.horrorFlicker - dt);
 
-  updatePlayer(dt);
+  if (!game.coop) {
+    updatePlayer(dt);
+    game.cam.x=game.camX; game.cam.y=game.camY; game.cam.zoom=1;
+  } else {
+    input.pollPad?.();
+    if (game.mode!=='play' || game.paused) return;
+    for (let index=0;index<2;index++) {
+      const body=index ? game.player2 : game.player;
+      if (!alive(body)) continue;
+      const {x,y}=body;
+      updatePlayer(dt,body);
+      tether(game,body,x,y);
+      if (game.mode!=='play') return;
+    }
+    updateRevives(game,dt,revived);
+    const portal=game.curFloor.royalPortal;
+    if (portal?.active && getDoorOccupancy(game,portal.x,portal.y).ready) return returnViaRoyalPortal();
+    const target=computeCoopCameraTarget(game,game.viewW||400,game.viewH||240);
+    const cam=game.cam;
+    cam.x=game.camX+=(target.x-game.camX)*Math.min(1,dt*10);
+    cam.y=game.camY+=(target.y-game.camY)*Math.min(1,dt*10);
+    cam.zoom+=(target.targetZoom-cam.zoom)*Math.min(1,dt*6);
+  }
   tickAchievementTimers(game, dt);
   if (game.mode !== 'play') return;
   updateAmbience(dt);
@@ -1518,10 +1619,9 @@ function update(dt) {
   combat.updateEmberVents(dt);
   if (game.mode !== 'play') return;
 
-  const p = game.player;
   if (game.puddles.length) game.puddles = game.puddles.filter(puddle => (puddle.life -= dt) > 0);
   updateFloorIce(game.curFloor, dt);
-  for (const puddle of game.puddles) {
+  if (game.puddles.length) for (const p of getLivingPlayers(game)) for (const puddle of game.puddles) {
     if (p.buff?.id !== 'phase' && p.shoes !== 'hazmat' && p.dashTime <= 0 &&
         dist(p.x, p.y, puddle.x, puddle.y) < puddle.r + 4 &&
         hasLineOfSight(game.curFloor, p.x, p.y, puddle.x, puddle.y)) {
@@ -1529,7 +1629,7 @@ function update(dt) {
         p.poisonTimer = 4;
         p.poisonOwner = puddle.ownerName;
         floatText(p.x, p.y - 24, 'POISONED!', '#6eff54');
-        combat.damagePlayer(1, {kind: 'poison', ownerName: p.poisonOwner}, true);
+        combat.damagePlayer(1, {kind: 'poison', ownerName: p.poisonOwner}, true, 'other', p);
         if (game.mode !== 'play') return;
       }
     }
@@ -1666,7 +1766,7 @@ function applyAudioPreference() {
 
 function applyPreferences() {
   const keys = preferences.keys;
-  ui.interactKey.textContent = keyLabel(keys.interact[0]);
+  ui.interactKey.textContent = keyLabel(game.controls?.p1.interact || keys.interact[0]);
   applyAudioPreference();
   applyGraphicsFilter(ui.gameCanvas, preferences);
   const pause = keyLabel(keys.pause[0]) + ' / Esc';
@@ -1691,6 +1791,16 @@ if (hasDOM) {
   game.player = createPlayer();
   game.curFloor = game.floors[0] = createTavernFloor();
   positionPlayer(game.curFloor.spawnUp);
+  if (window.matchMedia?.('(pointer: fine)').matches && document.getElementById('duoKeys')?.querySelectorAll) {
+    game.controls=loadControls(undefined, preferences.keys);
+    try { game.coop=globalThis.localStorage?.getItem('cc_coop_v1')==='true'; } catch {}
+    bindDesktopOptions(game, enabled => {
+      setCoopEnabled(game,enabled);
+      game.keyboard=keyboardMap(game.controls,enabled,preferences.keys);
+      ui.interactKey.textContent=keyLabel(game.controls.p1.interact);
+      if (game.mode==='play') refreshHud();
+    },input.reset);
+  }
 }
 
 const STEP = 1 / 60;
@@ -1742,7 +1852,7 @@ if (hasDOM) {
   });
   ui.pocketRetreat?.addEventListener('click', event => {
     event.stopPropagation();
-    if (game.mode === 'play' && game.paused && game.returnFloor && exitPocketRealm()) setPaused(false);
+    if (game.mode === 'play' && game.paused && game.returnFloor && exitPocketRealm(true)) setPaused(false);
   });
   ui['btn-resume']?.addEventListener('click', event => {
     event.preventDefault();

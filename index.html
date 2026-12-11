@@ -10,7 +10,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&amp;family=VT323&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="./style.css?v=143">
-  <script id="gameModule" type="module" src="./src/game.js?v=154"></script>
+  <script id="gameModule" type="module" src="./src/game.js?v=155"></script>
+  <style>
+    #duoKeys {display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:4px;text-align:center;margin:8px 0}
+    #duoControls button {font:inherit;color:#ffe4a3;background:#241e19;border:1px solid #846944;padding:3px 8px;cursor:pointer}
+    #duoControls button:is(:hover,:focus) {border-color:#ffe678;background:#443322}
+    #duoControls {font:18px VT323,monospace;text-align:center}
+    #duoControls:not([hidden]) ~ * {display:none!important}
+    .health-line:has(#partnerStatus:not([hidden])) {position:relative}
+    #partnerStatus {position:absolute;left:100%;top:0;white-space:nowrap;color:#ffe4cc;background:#24131d;border:1px solid #ad4255;padding:2px 6px;border-radius:10px;font:17px VT323,monospace}
+    #partnerStatus canvas {vertical-align:middle;image-rendering:pixelated}
+    #partnerStatus.down {animation:partnerPulse 1s infinite alternate}
+    @keyframes partnerPulse {to {opacity:.55}}
+  </style>
 </head>
 <body>
   <main id="game-root">
@@ -23,7 +35,7 @@
 
     <section id="hud" class="hidden" aria-label="Player status">
       <div class="vitals-panel">
-        <div class="vital-line health-line"><img id="healthIcon" class="vital-icon" src="./assets/hud/heart.png" alt="Health"><span id="hpText">12 (12)</span></div>
+        <div class="vital-line health-line"><img id="healthIcon" class="vital-icon" src="./assets/hud/heart.png" alt="Health"><span id="hpText">12 (12)</span><span id="partnerStatus" hidden><canvas width="16" height="16"></canvas><span></span></span></div>
         <div class="vital-line"><img class="vital-icon" src="./assets/hud/depth.png" alt="Current floor"><span id="currentFloor">0</span></div>
         <div class="vital-line"><img class="vital-icon" src="./assets/hud/gold.png" alt="Gold"><span id="coinText">0</span></div>
         <div class="vital-line"><img class="vital-icon" src="./assets/hud/clock.png" alt=""><span id="dungeonTime" role="timer" aria-label="Dungeon time">00:00</span></div>
@@ -244,6 +256,11 @@
             <label class="check-setting"><span>Sound effects</span><input id="soundEffects" type="checkbox"></label>
           </section>
           <section id="panelControls" role="tabpanel" aria-labelledby="tabControls" hidden>
+            <div id="duoControls" hidden>
+              <button type="button" id="coopToggle">Local Co-op (2P): OFF</button>
+              <div id="duoKeys"><span>Action</span><strong>Player 1</strong><strong>Player 2</strong></div>
+              <button type="button" id="duoReset">Reset Defaults</button>
+            </div>
             <div id="keyBindings">
               <fieldset><legend>Actions</legend><div id="actionBindings"></div></fieldset>
               <fieldset><legend>Directions</legend><div id="directionBindings"></div></fieldset>

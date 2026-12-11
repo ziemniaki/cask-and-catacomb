@@ -37,7 +37,7 @@ function bindSecondaryTaps(root) {
 }
 
 // Pointer capture keeps the joystick and attack hold independent during multitouch.
-export function bindInputs({ playing, attack, dash, interact, swap, enableSound, bindings = () => defaultKeys, paused = () => false, togglePause = () => {}, resume = () => {}, confirming = () => false, cancelConfirmation = () => {} }) {
+export function bindInputs({ partner = () => null, partnerAction, playing, attack, dash, interact, swap, enableSound, bindings = () => defaultKeys, paused = () => false, togglePause = () => {}, resume = () => {}, confirming = () => false, cancelConfirmation = () => {} }) {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return { reset() {}, attacking: () => false, movement: () => ({ x: 0, y: 0 }) };
   }
@@ -56,6 +56,17 @@ export function bindInputs({ playing, attack, dash, interact, swap, enableSound,
   window.addEventListener('keydown', event => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { code } = event;
+    const map = playing() && partner();
+    if (map) for (const id in map) {
+      if (map[id] !== code) continue;
+      event.preventDefault();
+      if (!event.repeat && !keys.has(code)) {
+        keys.add(code);
+        enableSound();
+        partnerAction(id);
+      }
+      return;
+    }
     const action = actionForKey(bindings(), code);
     const pauseKey = action === 'pause' || code === 'Escape';
     const resumeKey = pauseKey || action === 'attack' || action === 'interact';
@@ -189,7 +200,23 @@ export function bindInputs({ playing, attack, dash, interact, swap, enableSound,
   bindActionButton(useButton, interact);
   bindActionButton(document.getElementById('promptUse'), interact);
 
+  let padAttack=false, padDash=false, padUse=false, axisX=0, axisY=0;
+  function pollPad() {
+    let pad;
+    try { pad = globalThis.navigator?.getGamepads?.()?.[0]; } catch {}
+    const pressed = i => !!pad?.buttons[i]?.pressed;
+    axisX = (pad?.axes[0] || 0) + pressed(15) - pressed(14);
+    axisY = (pad?.axes[1] || 0) + pressed(13) - pressed(12);
+    if (Math.hypot(axisX,axisY)<.18) axisX=axisY=0;
+    const hit=pressed(0)||pressed(2), dash=pressed(1)||pressed(5), use=pressed(3)||pressed(4);
+    if (hit && !padAttack) partnerAction('attack');
+    if (dash && !padDash) partnerAction('dash');
+    if (use && !padUse) partnerAction('interact');
+    padAttack=hit; padDash=dash; padUse=use;
+  }
   function reset() {
+    padAttack=padDash=padUse=false;
+    axisX=axisY=0;
     keys.clear();
     for (const button of actionPointers.keys()) releaseAction(button);
     releaseStick();
@@ -201,10 +228,19 @@ export function bindInputs({ playing, attack, dash, interact, swap, enableSound,
 
   return {
     reset,
-    attacking() {
+    pollPad,
+    attacking(id) {
+      if (id===2) return padAttack || keys.has(partner()?.attack);
       return actionPointers.has(attackButton) || held('attack');
     },
-    movement() {
+    movement(id) {
+      if (id===2) {
+        const map=partner();
+        const x=axisX+keys.has(map.right)-keys.has(map.left);
+        const y=axisY+keys.has(map.down)-keys.has(map.up);
+        const scale=Math.max(1,Math.hypot(x,y));
+        return {x:x/scale,y:y/scale};
+      }
       let x = stick.x, y = stick.y;
       if (held('left')) x--;
       if (held('right')) x++;

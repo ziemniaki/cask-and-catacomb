@@ -1,5 +1,6 @@
-import { spriteIcon, setSpriteImage } from './item-icons.js?v=91';
-import { attackBlocked, dashRestricted } from './combat.js?v=102';
+import { SPRITES } from './sprites.js?v=35';
+import { spriteIcon, setSpriteImage } from './item-icons.js?v=92';
+import { attackBlocked, dashRestricted } from './combat.js?v=103';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
 } from './content.js?v=36';
@@ -52,8 +53,19 @@ export function bindHud(game, ui) {
 
   function refreshHud() {
     const player = game.player;
-    ui.hpText.setAttribute('aria-hidden', String(player.ultra));
-    if (!player.ultra) ui.hpText.textContent = `${Math.ceil(player.hp)} (${player.maxHp})`;
+    const pill=ui.partnerStatus, b=game.player2;
+    if (pill) {
+      pill.hidden=!game.coop || !b;
+      if (!pill.hidden && pill.querySelector) {
+        pill.querySelector('canvas').getContext('2d').drawImage(SPRITES.player2_0,0,0);
+        const badges=(b.hangoverShield?' HIC':'')+(b.sunlitDewCharges?' DEW':'')+(b.vaultAegisCharges?' AEG':'');
+        pill.querySelector('span').textContent='P2 '+(b.downed?'DOWN':Math.ceil(b.hp)+'/'+b.maxHp+badges);
+        pill.classList.toggle('down',b.downed);
+      }
+    }
+    ui.hpText.setAttribute('aria-hidden', String(player.ultra && !game.coop));
+    if (game.coop) ui.hpText.textContent=player.downed?"P1 DOWN":"P1 "+Math.ceil(player.hp)+"/"+player.maxHp;
+    else if (!player.ultra) ui.hpText.textContent = `${Math.ceil(player.hp)} (${player.maxHp})`;
     ui.healthIcon.alt = player.ultra ? 'Ultra-nightmare health · 1 HP' : 'Health';
     ui.coinText.textContent = compactGold(game.coins);
     ui.coinText.title = String(game.coins);

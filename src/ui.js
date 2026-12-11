@@ -34,9 +34,17 @@ export function createAchievementUI(game, bindings = () => defaultKeys) {
   }
   function showEnd() {
     const coins=game.coins||0,points=getRunAchievementPoints(game),score=coins+points;
-    const previous=Math.max(game.highScore||0,getHighScore());
-    game.highScore=Math.max(previous,updateHighScore(score));game.finalScore=score;
-    el('endScore').textContent=String(score);el('endBest').textContent=String(game.highScore);
+    let previous=Math.max(game.highScore||0,getHighScore());
+    if (game.coopRun) {
+      const key='cc_best_2p_'+(game.player.ultra?'ultra':'normal');
+      previous=0;
+      try {
+        previous=Number(globalThis.localStorage?.getItem(key)) || 0;
+        if (score>previous) globalThis.localStorage?.setItem(key,String(score));
+      } catch {}
+    } else game.highScore=Math.max(previous,updateHighScore(score));
+    game.finalScore=score;
+    el('endScore').textContent=String(score);el('endBest').textContent=String(game.coopRun ? Math.max(previous,score) : game.highScore);
     el('endAchievements').textContent='Achievements: +'+points+' pts';
     el('newHighScore').classList.toggle('hidden',score<=previous);
     list('run-trophies',game.achievements?.unlockedList||[],true);

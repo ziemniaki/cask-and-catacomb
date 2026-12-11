@@ -650,7 +650,9 @@ export function hasLineOfSight(floor, x1, y1, x2, y2, radius = 0) {
 export function getNavigation(floor, player) {
   const { w, h } = floor;
   const start = tileIndex(floor, player);
-  if (floor.navigation?.start === start) return floor.navigation;
+  // Switching aggro between bodies must not rebuild paths for every enemy.
+  const slot = player.id === 2 ? 'partnerNavigation' : 'navigation';
+  if (floor[slot]?.start === start) return floor[slot];
 
   const prev = new Int16Array(w * h).fill(-1);
   const cost = new Int16Array(w * h).fill(-1);
@@ -668,8 +670,7 @@ export function getNavigation(floor, player) {
       queue.push(next);
     }
   }
-  floor.navigation = { start, prev, cost };
-  return floor.navigation;
+  return floor[slot] = { start, prev, cost };
 }
 
 export function tileIndex(floor, point) {
@@ -1037,7 +1038,7 @@ export const VAULT_RAW_MAP = [
 export function setPocketGate(floor, gate, closed) {
   gate.closed=closed;
   // Invalidate only the existing navigation cache when topology actually changes.
-  floor.navigation=null;
+  floor.navigation=floor.partnerNavigation=null;
 }
 export function generateVaultPocketFloor(sourceDepth=2,player=null) {
   const w=21,h=11,grid=VAULT_RAW_MAP.map(row=>Array.from(row,c=>c==='#'||c==='S'?0:1));
