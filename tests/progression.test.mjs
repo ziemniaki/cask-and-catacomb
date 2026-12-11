@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCombat } from '../src/combat.js?v=103';
+import { createCombat } from '../src/combat.js?v=104';
 import {
   T, collidesWorld, generateDungeonFloor, getNavigation, makeEnemy,
   tileIndex, updateFloorClearance, freezeFloorArea, isPointOnIce, updateFloorIce,
@@ -2290,7 +2290,7 @@ test('pause shortcuts, touch controls and auto-pause work on repeat and visibili
 
 test('game and input modules import safely in a DOM-free Node process', async () => {
   const {execFileSync}=await import('node:child_process');
-  const result=execFileSync(process.execPath,['--input-type=module','-e',"await import('./src/game.js?v=155'); const {bindInputs}=await import('./src/input.js?v=89'); const {createRenderer}=await import('./src/render.js?v=104'); createRenderer(null).draw({}); const i=bindInputs({}); i.reset(); if(i.attacking() || i.movement().x || i.movement().y)process.exit(1);"],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+  const result=execFileSync(process.execPath,['--input-type=module','-e',"await import('./src/game.js?v=156'); const {bindInputs}=await import('./src/input.js?v=90'); const {createRenderer}=await import('./src/render.js?v=105'); createRenderer(null).draw({}); const i=bindInputs({}); i.reset(); if(i.attacking() || i.movement().x || i.movement().y)process.exit(1);"],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   assert.equal(result,'');
 });
 
@@ -2377,7 +2377,7 @@ test('Grass rendering uses only two bevel-joined strokes per vine without gradie
   const strokes=metrics.strokes.filter(s=>['rgba(72, 230, 96, 0.28)','#d6ff9e','#6dff72'].includes(s.style));
   assert.equal(strokes.length,4);assert(strokes.every(s=>s.join==='bevel'));assert.deepEqual(strokes.map(s=>s.width),[6,2.4,6,2.4]);
   assert.equal(metrics.gradients.length,gradients);assert.equal(metrics.canvasCreates,creates);
-  const {readFile}=await import('node:fs/promises');const source=await readFile(new URL('../src/render.js?v=104',import.meta.url),'utf8');assert.equal(source.includes('shadowBlur'),false);
+  const {readFile}=await import('node:fs/promises');const source=await readFile(new URL('../src/render.js?v=105',import.meta.url),'utf8');assert.equal(source.includes('shadowBlur'),false);
 });
 
 test('Gravelord enemies have exact unscaled encounter stats and never enter random floor pools', async () => {
@@ -2825,7 +2825,7 @@ test('blight and laser render with flat pixels and cached lighting, with no fram
   game.player.buff={id:'nightvision'};metrics.fills=[];renderer.draw(game);renderer.draw(game);
   assert(metrics.fills.some(fill=>fill.style==='rgba(4,24,10,0.24)'));
   assert.equal(metrics.gradients.length,gradients);assert.equal(metrics.canvasCreates,creates);
-  const source=await readFile(new URL('../src/render.js?v=104',import.meta.url),'utf8');
+  const source=await readFile(new URL('../src/render.js?v=105',import.meta.url),'utf8');
   assert(!source.includes('shadowBlur'));assert(!/\.clip\s*\(/.test(source));
   assert(!source.slice(source.indexOf('  function drawTiles(')).includes('createRadialGradient'));
 });
@@ -2902,7 +2902,7 @@ test('real gameplay equips, potions, petting, damage, floor kills and end overla
 
 test('surprise DOM trophies show saved unlocks only and recycle one timed toast without stacking', async () => {
   const {gameFixture}=await import('./game-fixture.mjs');const h=await gameFixture();
-  const a=await import('../src/achievements.js?v=36'),{createAchievementUI}=await import('../src/ui.js?v=39');
+  const a=await import('../src/achievements.js?v=36'),{createAchievementUI}=await import('../src/ui.js?v=40');
   const storage=globalThis.localStorage,timeout=globalThis.setTimeout,clear=globalThis.clearTimeout;
   try {
     const db=new Map();globalThis.localStorage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
@@ -2985,7 +2985,7 @@ test('second-finger DASH latches on contact while the joystick stays captured an
 });
 
 test('all mobile actions accept independent pointers, keyboard activation stays single, and reset releases captured touches', async () => {
-  const {gameFixture}=await import('./game-fixture.mjs');await gameFixture();const {bindInputs}=await import('../src/input.js?v=89');
+  const {gameFixture}=await import('./game-fixture.mjs');await gameFixture();const {bindInputs}=await import('../src/input.js?v=90');
   const calls={dash:0,attack:0,use:0,swap:0};let active=true;
   const input=bindInputs({playing:()=>active,attack:()=>calls.attack++,dash:()=>calls.dash++,interact:()=>calls.use++,swap:()=>calls.swap++,enableSound(){}});
   const el=id=>document.getElementById(id),zone=el('joystickZone');
@@ -3045,7 +3045,7 @@ test('a held Attack can aim at Use and confirm on release while steering', async
 test('compact side achievement badges omit gameplay spoilers and use fixed snappy queue timing', async () => {
   const {gameFixture}=await import('./game-fixture.mjs');await gameFixture();
   const {createAchievementState,recordAchievementEvent:r}=await import('../src/achievements.js?v=36');
-  const {createAchievementUI}=await import('../src/ui.js?v=39');const {readFile}=await import('node:fs/promises');
+  const {createAchievementUI}=await import('../src/ui.js?v=40');const {readFile}=await import('node:fs/promises');
   const timeout=globalThis.setTimeout,clear=globalThis.clearTimeout;
   try {
     const timers=[];globalThis.setTimeout=(fn,ms)=>{timers.push({fn,ms});return 1;};globalThis.clearTimeout=()=>{};
@@ -4454,8 +4454,8 @@ test('pause retreat works without movement in either realm or mode and keeps the
   }
 });
 
-import { DEFAULT_CONTROLS, loadControls, rebindControl, resetControls, saveControls, keyboardMap, formatKeyCode } from '../src/controls.js?v=1';
-import { setCoopEnabled, getDoorOccupancy, computeCoopCameraTarget, getNearestLivingPlayer, tether } from '../src/coop.js?v=1';
+import { DEFAULT_CONTROLS, loadControls, rebindControl, resetControls, saveControls, keyboardMap, formatKeyCode } from '../src/controls.js?v=2';
+import { setCoopEnabled, getDoorOccupancy, computeCoopCameraTarget, getNearestLivingPlayer, tether } from '../src/coop.js?v=2';
 
 async function twins() {
   const {gameFixture}=await import('./game-fixture.mjs');
@@ -4474,7 +4474,7 @@ test('desktop controls swap across players, persist and reset with solo arrow fa
   const next=rebindControl(DEFAULT_CONTROLS,'p1','attack','ArrowUp');
   assert.equal(next.p2.up,'Space');
   assert.equal(next.p1.attack,'ArrowUp');
-  assert.equal(new Set([...Object.values(next.p1),...Object.values(next.p2)]).size,14);
+  assert.equal(new Set([...Object.values(next.p1),...Object.values(next.p2)]).size,16);
   saveControls(next,storage);
   assert.deepEqual(loadControls(storage),next);
   const map=keyboardMap(next,false,{swap:[],pause:[]});
@@ -4621,4 +4621,83 @@ test('enemy projectiles and loose hearts reach P2 independently of P1',async()=>
   g.curFloor.pickups.push({kind:'heart',x:b.x,y:b.y});
   updatePickups(.016);
   assert.equal(b.hp,b.maxHp);
+});
+
+import { tickParty, setPartyEnabled, loadParty, PARTY_SECONDS } from '../src/party.js?v=1';
+
+test('shared pack allows separate swaps via Q, Slash and remapped codes',async()=>{
+  const {game:g,browser,usePickup,combat}=await twins();
+  const a=g.player,b=g.player2;
+  const pickup={kind:'weapon',weaponId:'bow'};
+  g.curFloor.pickups.push(pickup);
+  usePickup(pickup,b);
+  assert.equal(a.weapons,b.weapons);
+  assert.deepEqual([a.activeSlot,b.activeSlot],[0,1]);
+  const press=code=>{browser.dispatch('keydown',{code});browser.dispatch('keyup',{code});};
+  press('KeyQ');
+  assert.deepEqual([a.activeSlot,b.activeSlot],[1,1]);
+  press('Slash');
+  assert.deepEqual([a.activeSlot,b.activeSlot],[1,0]);
+  combat.attack(a);combat.attack(b);
+  assert.equal(g.projectiles[0].weaponId,'bow');
+  assert.equal(g.slashes[0].weaponId,'sword');
+  g.controls=rebindControl(g.controls,'p2','swap','KeyQ');
+  g.keyboard=keyboardMap(g.controls,true,{pause:['KeyP']});
+  press('KeyQ');
+  assert.deepEqual([a.activeSlot,b.activeSlot],[1,1]);
+  press('Slash');
+  assert.deepEqual([a.activeSlot,b.activeSlot],[0,1]);
+});
+
+test('each Sahur wielder owns an independent summon queue in Tavern and dungeon',async()=>{
+  const {game:g,combat,enterFloor}=await twins();
+  const a=g.player,b=g.player2;
+  a.weapons[0]='mudmud';
+  combat.attack(a);
+  assert.ok(a.sahurCd>0);assert.equal(b.sahurCd,0);
+  g.hitStop=.02;
+  combat.attack(b);
+  assert.deepEqual(g.tungs.map(t=>t.ownerId),[1,2]);
+  const partnerTung=g.tungs[1];
+  a.sahurCd=a.atkCd=0;combat.attack(a);
+  assert.equal(g.tungs.length,2);assert.ok(g.tungs.includes(partnerTung));
+  enterFloor(1,false);
+  g.curFloor.enemies=[];
+  a.itemLevels.mudmud=6;
+  for(let i=0;i<6;i++)for(const p of [a,b]) {
+    p.sahurCd=p.atkCd=0;
+    combat.attack(p);
+  }
+  for(const id of [1,2])assert.equal(g.tungs.filter(t=>t.ownerId===id).length,4);
+  setCoopEnabled(g,false);
+  assert.equal(g.tungs.length,4);assert.ok(g.tungs.every(t=>t.ownerId===1));
+});
+
+test('party deck cycles 16 distinct combinations, respects pause and never activates solo',async()=>{
+  const {game:g,update,combat,elements}=await twins();
+  const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}};
+  assert.equal(loadParty(storage),false);
+  setPartyEnabled(g,true,storage);
+  assert.equal(loadParty(storage),true);
+  const seen=new Set();
+  for(let i=0;i<16;i++){
+    assert.ok(tickParty(g,PARTY_SECONDS,()=>.5));
+    seen.add(g.party.attack+'/'+g.party.trick);
+  }
+  assert.equal(seen.size,16);
+  g.paused=true;tickParty(g,5);assert.equal(g.party.remaining,PARTY_SECONDS);
+  g.paused=false;
+  g.party.attack='fan';g.party.trick='burst';
+  combat.attack(g.player2);
+  assert.equal(g.projectiles.length,2);
+  combat.dash({x:1,y:0},g.player2);
+  assert.equal(g.projectiles.length,10);
+  assert.ok(g.projectiles.every(s=>s.ownerId===2 && s.kind==='confetti'));
+  update(.01);
+  assert.equal(elements.get('partyBanner').hidden,false);
+  setCoopEnabled(g,false,storage);
+  assert.equal(g.party,null);
+  assert.equal(g.partyRun,true);
+  setPartyEnabled(g,true,storage);
+  assert.equal(tickParty(g,1),false);
 });

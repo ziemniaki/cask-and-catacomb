@@ -36,7 +36,7 @@ export function createAchievementUI(game, bindings = () => defaultKeys) {
     const coins=game.coins||0,points=getRunAchievementPoints(game),score=coins+points;
     let previous=Math.max(game.highScore||0,getHighScore());
     if (game.coopRun) {
-      const key='cc_best_2p_'+(game.player.ultra?'ultra':'normal');
+      const key=(game.partyRun?'cc_best_party_':'cc_best_2p_')+(game.player.ultra?'ultra':'normal');
       previous=0;
       try {
         previous=Number(globalThis.localStorage?.getItem(key)) || 0;

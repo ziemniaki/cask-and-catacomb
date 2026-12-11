@@ -1,3 +1,4 @@
+import { setPartyEnabled } from './party.js?v=1';
 import { collidesWorld, collidesProps } from './world.js?v=96';
 
 export const MIN_COOP_ZOOM = 0.62;
@@ -11,8 +12,8 @@ export function getNearestLivingPlayer(g, x, y) {
   return !alive(a) || (x-b.x)**2 + (y-b.y)**2 < (x-a.x)**2 + (y-a.y)**2 ? b : a;
 }
 
-// The pack has a single owner, even when P2 picks up or swaps an item.
-const shared = ['weapons','activeSlot','weaponMods','itemLevels','headgear','shoes','lampLevel',
+// Both players own the same weapons, but choose their active slots independently.
+const shared = ['weapons','weaponMods','itemLevels','headgear','shoes','lampLevel',
   'crownLevel','crownJewels','hasSunlitDew','hasVaultRelic','ultra','pourId','barrelRotCharges',
   'weaponUses','hatWear','shoeWear'];
 export function syncCoopGear(g) {
@@ -21,7 +22,7 @@ export function syncCoopGear(g) {
 }
 
 export function createPlayer2(p) {
-  const b = {...p, id:2, downed:false, reviveT:0, vx:0, vy:0, dashTime:0, dashCd:0, atkCd:0,
+  const b = {...p, id:2, sahurCd:0, sahurCdDuration:0, downed:false, reviveT:0, vx:0, vy:0, dashTime:0, dashCd:0, atkCd:0,
     grabbedBy:null, dashHits:new Set(), buff:null, swingAnim:0, poisonTimer:0, freezeTimer:0, stun:0};
   for (const key of shared) Object.defineProperty(b, key, {
     enumerable:true, get:() => p[key], set:value => { p[key] = value; }
@@ -77,6 +78,10 @@ export function setCoopEnabled(g, enabled, storage) {
       Object.assign(g.player, {downed:false, hp:g.player2.hp, x:g.player2.x, y:g.player2.y, reviveT:0});
     }
     if (g.player2.grabbedBy) g.player2.grabbedBy.grabbing=false;
+    if (g.partyEnabled) setPartyEnabled(g,false,storage);
+    for (const list of [g.tungs,g.returnFloor?.effects?.tungs]) {
+      if (list) for (let i=list.length-1;i>=0;i--) if (list[i].ownerId===2) list.splice(i,1);
+    }
     g.player2 = null;
     g.cam.zoom = 1;
     g.waitingDoor = null;

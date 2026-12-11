@@ -106,7 +106,7 @@ export async function recordRun(run, stillViewing = () => true) {
       standings = publishedRuns(sources, run.mode);
     } catch { return null; }
   } else {
-    standings = localRuns().filter(other => other.mode === run.mode && !!other.coop===!!run.coop);
+    standings = localRuns().filter(other => other.mode === run.mode && !!other.coop===!!run.coop && !!other.party===!!run.party);
   }
   return 1 + standings.filter(other => compareRuns(other, run) < 0).length;
 }
@@ -175,7 +175,7 @@ function fitScoreColumns(rows) {
 function renderRow(run, rank, currentId) {
   const row = document.createElement('li');
   row.className = 'ledger-row' + (run.id === currentId ? ' latest-run' : '');
-  const player = textElement('strong', 'ledger-name', (run.coop?'[2P] ':'')+run.name);
+  const player = textElement('strong', 'ledger-name', (run.party?'[2P] PARTY ':run.coop?'[2P] ':'')+run.name);
   const boardFate = run.fate.replace(/ (?:on floor [−-]\d+|in the Tavern)\.$/, '');
   const { fate, gear, depth, duration, gold } = runFields(run, boardFate);
   // Reserve room for full values before measuring how many rows fit vertically.

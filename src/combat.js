@@ -1,4 +1,4 @@
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=1';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=2';
 import { pickInvaderProfile } from './invaders.js?v=7';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=11';
 import { recordAchievementEvent } from './achievements.js?v=36';
@@ -48,7 +48,7 @@ export function dashRestricted(player) {
 
 export function attackBlocked(game, player = game.player) {
   const reloading = player.reloadTimer > 0 && player.weapons?.[player.activeSlot] === 'colt';
-  return !!player.downed || isImmobilized(player) || player.atkCd > 0 || game.hitStop > 0 || reloading;
+  return !!player.downed || isImmobilized(player) || player.atkCd > 0 || (!game.coop && game.hitStop > 0) || reloading;
 }
 
 function pointToSegment(px, py, x1, y1, x2, y2) {
@@ -445,7 +445,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     refreshHud();
   }
 
-  function damageEnemy(enemy, amount, kx = 0, ky = 0, crit = false, burn = 0, isDot = false, playerAttack = true, cause = playerAttack ? 'weapon' : 'other', weaponId = activeWeapon(game.player).id, opts = null) {
+  function damageEnemy(enemy, amount, kx = 0, ky = 0, crit = false, burn = 0, isDot = false, playerAttack = true, cause = playerAttack ? 'weapon' : 'other', weaponId = activeWeapon(attacker || game.player).id, opts = null) {
     scaleEnemy(enemy,game.coop);
     if (enemy.hp <= 0) return false;
     if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause=opts.fromTrap?'trap':'sunDart';weaponId=null;}
@@ -469,6 +469,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const soulBonus = playerAttack && game.invaderSoul ? 1.5 : 0;
     const spiceBonus=playerAttack?(((opts?.owner || attacker || game.player).grudgeTimer||0)>0?2:0)+(game.player.pourId==='rage'&&game.curFloor.depth===1?2:0):0;
     if(playerAttack&&game.player.pourId==='rage'&&game.curFloor.depth===1){kx*=2.2;ky*=2.2;}
+    if (playerAttack && game.party) {
+      const a=game.player, b=game.player2;
+      if (game.party.attack==='pinball') { kx*=3; ky*=3; }
+      if (game.party.attack==='duet' && alive(a) && alive(b) && (a.x-b.x)**2+(a.y-b.y)**2<=72**2) amount+=3;
+    }
     const damage = Math.max(1, Math.round((amount + jewelBonus + soulBonus + spiceBonus + (playerAttack&&game.player.hasSunlitDew?SUNLIT_DEW_PASSIVE.bonusAtk:0) + (playerAttack&&game.player.hasVaultRelic?VAULT_RELIC_PASSIVE.bonusAtk:0)) * 10) / 10);
     enemy.hp -= damage;
     if (!isDot) enemy.hurtFlash = opts?.fromSunDart && enemy.isEnt ? 0.25 : 0.14;
@@ -497,7 +502,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const jordanMult = j ? j.dashMult : 1.0;
     if (p.dashHits) p.dashHits.clear(); else p.dashHits = new Set();
     p.dashKills = 0;
-    p.dashCd = dashCooldown(p);
+    p.dashCd = dashCooldown(p) * (game.party?.trick==='dash' ? .5 : 1);
+    if (game.party?.trick==='burst') {
+      for (let i=0;i<8;i++) partySpark(p,angle+i*Math.PI/4,i);
+    }
     p.dashCooldownDuration = p.dashCd;
     p.dashTime = 0.17 * jordanMult;
     p.invuln = Math.max(p.invuln, 0.24 * jordanMult);
@@ -750,8 +758,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function firePlayerShot(angle, speed, props) {
-    const p = attacker || game.player;
+  function partySpark(p,angle,index) {
+    firePlayerShot(angle,225,{
+      kind:'confetti', dmg:2, critical:false, pierce:1, bounces:0,
+      color:index%2 ? '#ff72c8' : '#58ffe2', life:.48
+    },p);
+  }
+
+  function firePlayerShot(angle, speed, props, p=attacker || game.player) {
     const vx = Math.cos(angle), vy = Math.sin(angle);
     const muzzleX = p.x + 10 * vx, muzzleY = p.y + 10 * vy;
     const clear = hasLineOfSight(game.curFloor, p.x, p.y, muzzleX, muzzleY);
@@ -1155,11 +1169,15 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (p.buff?.id === 'luck') chance += 0.12;
     p.weaponUses ??= {};
     p.weaponUses[w.id] = (p.weaponUses[w.id] || 0) + 1;
-    p.atkCd = w.cooldown * speed;
+    p.atkCd = w.cooldown * speed * (game.party?.attack==='rapid' ? .60 : 1);
     p.swingAnim = 0.16;
 
     const aimRange = w.type === 'melee' ? Math.max(76, w.range + 28) : 220;
     const angle = aimAngle(aimRange, w.type === 'melee', !!w.phasing);
+    if (game.party?.attack==='fan') {
+      partySpark(p,angle-.28,0);
+      partySpark(p,angle+.28,1);
+    }
     p.fx = Math.cos(angle);
     p.fy = Math.sin(angle);
     if (w.mod==='violent' && !p.grabbedBy) {moveWithCollision(game.curFloor,p,-Math.cos(angle)*w.recoil*.06,-Math.sin(angle)*w.recoil*.06,6.2,true);game.shake=Math.max(game.shake||0,3);}
@@ -1541,10 +1559,18 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const f=game.curFloor,p=attacker || game.player,st=sahurStats(p),tungs=game.tungs ||= [];
     const inTavern=f.depth===0,cap=inTavern?1:st.maxTungs;
     for(let i=tungs.length-1;i>=0;i--)if(tungs[i].hp<=0||tungs[i].life<=0)tungs.splice(i,1);
-    while(tungs.length>=cap){const old=tungs.shift();particles(old.x,old.y,'#c47239',7,70);}
+    // Cull the oldest summon belonging to THIS wielder only.
+    const ownerId=p.id||1;
+    let owned=0;
+    for (const t of tungs) if ((t.ownerId||1)===ownerId) owned++;
+    while (owned-->=cap) {
+      const index=tungs.findIndex(t=>(t.ownerId||1)===ownerId);
+      const old=tungs.splice(index,1)[0];
+      particles(old.x,old.y,'#c47239',7,70);
+    }
     let x=p.x+p.fx*20,y=p.y+p.fy*20;
     if(collidesWorld(f,x,y,6)||collidesProps(f,x,y,6)||!hasLineOfSight(f,p.x,p.y,x,y)){x=p.x;y=p.y;}
-    tungs.push({x,y,vx:0,vy:0,hp:st.hp,maxHp:st.hp,spd:st.spd,life:inTavern?2.5:st.life,maxLife:inTavern?2.5:st.life,
+    tungs.push({ownerId,x,y,vx:0,vy:0,hp:st.hp,maxHp:st.hp,spd:st.spd,life:inTavern?2.5:st.life,maxLife:inTavern?2.5:st.life,
       crateCd:inTavern?Infinity:rand(.9,st.crateCd),crateBaseCd:st.crateCd,canPlaceCrates:!inTavern,swingsBat:!inTavern&&st.swingsBat,
       batCd:.5,bonkAnim:0,hurtFlash:0,roamAngle:rand(0,Math.PI*2),roamT:rand(.35,.9),walkAnim:0,facing:p.fx<0?-1:1});
     SFX.tungSummon();particles(x,y,'#c47239',9,70);floatText(x,y-18,'TUNG!','#f0d4a8');
@@ -1552,8 +1578,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   }
 
   function plantSahurCrate(t) {
-    const f=game.curFloor,p=game.player,props=f.props ||= [];
+    const f=game.curFloor,props=f.props ||= [];
     const x=t.x-Math.cos(t.roamAngle)*16,y=t.y-Math.sin(t.roamAngle)*16;
+    const p=getNearestLivingPlayer(game,x,y);
     if(!isWalkableTile(f,Math.floor(x/TILE),Math.floor(y/TILE))||collidesWorld(f,x,y,7)||
        (x-p.x)**2+(y-p.y)**2<18*18)return;
     for(let i=0;i<props.length;i++)if(props[i].hp>0&&(props[i].x-x)**2+(props[i].y-y)**2<16*16)return;
@@ -2169,6 +2196,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           p.weapons[0] = p.weapons[otherSlot];
           p.weapons[1] = null;
           p.activeSlot = 0;
+          if (game.coop) {
+            const partner = p===game.player ? game.player2 : game.player;
+            partner.activeSlot=0;
+            if (chosen.id==='ghostraffe') partner.ghostCud=0;
+            if (chosen.id==='flame') partner.heat=0;
+            if (chosen.id==='laser') partner.instability=0;
+            if (chosen.id==='colt') partner.reloadTimer=0;
+          }
           if (chosen.id === 'flame') p.heat = 0;
           if (chosen.id === 'laser') p.instability = 0;
           if (chosen.id === 'ghostraffe') p.ghostCud = 0;

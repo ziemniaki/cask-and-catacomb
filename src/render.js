@@ -862,6 +862,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       if(t.life<1.5&&Math.floor(time*10)%2===0)ctx.globalAlpha=.55;
       if(t.hurtFlash>0)ctx.drawImage(getFlashSprite(spr),-8,-9,16,18);else drawSprite(spr,0,0,16,18);
       ctx.restore();
+      if(game.coop) rect(t.ownerId===2?'#ff5470':'#5ef2ff',t.x-2,t.y+8,4,2);
       if(t.hp<t.maxHp){rect('#1a0c12',t.x-7,t.y-13,14,2);rect('#e8b85a',t.x-7,t.y-13,14*t.hp/t.maxHp,2);}
     }
     for (const enemy of floor.enemies) {
@@ -1005,6 +1006,13 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   function drawBody(game,p,playerX,playerY) {
     const time=game.time;
     if (game.coop) {
+      if (game.party && !p.downed) {
+        const angle=reducedMotion.matches ? 0 : time*3;
+        const x=Math.cos(angle)*12, y=Math.sin(angle)*6;
+        rect('#ff73cf',playerX+x-1,playerY+y,3,3);
+        rect('#59f2ff',playerX-x-1,playerY-y,3,3);
+        rect('#ffe15a',playerX-y,playerY+x-1,2,2);
+      }
       circle(p.id===2?'#ff5470':'#5ef2ff',playerX,playerY+8,2.4);
       if (p.downed) {
         ctx.save();
@@ -1278,6 +1286,9 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
       if(shot.isSunDart||shot.isVaultDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
+      } else if(shot.kind==='confetti'){
+        rect(shot.color,-5,-1,8,2);
+        rect('#fff6b8',0,-3,2,6);
       } else if(shot.kind==='spectralCud'){rect('#54ff9f',-10,-1,5,2);ctx.drawImage(SPRITES.proj_cud,-6,-4.5,12,9);
       } else if(shot.kind==='splinter'){rect('#c4925a',-3.5,-1,7,2);rect('#f0d4a8',1,-1,2.5,1);
       } else if (shot.kind === 'arrow' || shot.kind === 'bolt' || shot.kind === 'invaderShot') {

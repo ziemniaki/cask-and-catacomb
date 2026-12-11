@@ -200,7 +200,7 @@ export function bindInputs({ partner = () => null, partnerAction, playing, attac
   bindActionButton(useButton, interact);
   bindActionButton(document.getElementById('promptUse'), interact);
 
-  let padAttack=false, padDash=false, padUse=false, axisX=0, axisY=0;
+  let padAttack=false, padDash=false, padUse=false, padSwap=false, axisX=0, axisY=0;
   function pollPad() {
     let pad;
     try { pad = globalThis.navigator?.getGamepads?.()?.[0]; } catch {}
@@ -212,10 +212,12 @@ export function bindInputs({ partner = () => null, partnerAction, playing, attac
     if (hit && !padAttack) partnerAction('attack');
     if (dash && !padDash) partnerAction('dash');
     if (use && !padUse) partnerAction('interact');
+    if (pressed(6) && !padSwap) partnerAction('swap');
+    padSwap=pressed(6);
     padAttack=hit; padDash=dash; padUse=use;
   }
   function reset() {
-    padAttack=padDash=padUse=false;
+    padAttack=padDash=padUse=padSwap=false;
     axisX=axisY=0;
     keys.clear();
     for (const button of actionPointers.keys()) releaseAction(button);

@@ -1,24 +1,25 @@
-import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=1';
-export * from './coop.js?v=1';
-import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=1';
+import { loadParty, setPartyEnabled, tickParty } from './party.js?v=1';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=2';
+export * from './coop.js?v=2';
+import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=2';
 import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=92';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=7';
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=36';
-import { createAchievementUI } from './ui.js?v=39';
-import { bindHud } from './hud.js?v=110';
+import { createAchievementUI } from './ui.js?v=40';
+import { bindHud } from './hud.js?v=111';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=112';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=113';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=103';
+import { createCombat } from './combat.js?v=104';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=36';
-import { bindInputs } from './input.js?v=89';
-import { createRenderer } from './render.js?v=104';
+import { bindInputs } from './input.js?v=90';
+import { createRenderer } from './render.js?v=105';
 import { buildAllSprites } from './sprites.js?v=35';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
@@ -29,7 +30,7 @@ const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
   'ledger', 'playerName', 'pocketRetreat', 'pauseSettings', 'pauseHighScore', 'pause-trophies', 'nextName', 'endSettingsToggle', 'shady-confirm', 'shadyYes', 'shadyNo',
   'gameCanvas', 'hud', 'touchControls', 'titleOverlay', 'endOverlay', 'endAttackHint',
-  'partnerStatus', 'healthIcon', 'hpText', 'fpsCounter',
+  'swapHint', 'partyBanner', 'partnerStatus', 'healthIcon', 'hpText', 'fpsCounter',
   'coinText', 'currentFloor', 'dungeonTime', 'titleBestScore', 'weaponSlot', 'weaponMeter',
   'soulSlot', 'dewSlot', 'vaultRelicSlot', 'vaultKeySlot', 'reserveWeapon', 'reliquarySlot', 'questSlot', 'snailSlot', 'effectSlot',
   'lampPill', 'headPill', 'shoePill', 'crownPill', 'jewelPill', 'sovereignBadge', 'buffBanner', 'buffName',
@@ -95,6 +96,7 @@ const input = bindInputs({
     const p = game.player2;
     if (!alive(p)) return;
     if (action === 'attack') combat.attack(p);
+    if (action === 'swap') swapWeapon(p);
     if (action === 'dash') combat.dash(input.movement(2),p);
     if (action === 'interact') interact(p);
   },
@@ -532,7 +534,7 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   recordAchievementEvent(game, 'coinsChange');
   const p = game.player;
   lastEntry = {
-    coop: !!game.coopRun,
+    coop: !!game.coopRun, party: !!game.partyRun,
     id: globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random(),
     name: playerName, mode: p.ultra ? 'ultra' : 'normal',
     depth: game.maxDepth,
@@ -607,6 +609,8 @@ function startNewRun() {
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
     coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, floors: [], player: createPlayer()
   });
+  game.party=null;
+  game.partyRun=false;
   game.coopRun = game.coop;
   game.player2 = game.coop ? createPlayer2(game.player) : null;
   game.unpaidTab=loadUnpaidTab(game.player.ultra?'ultra':'normal');
@@ -780,8 +784,8 @@ function petCat(cat, p = game.player) {
   refreshHud();
 }
 
-function swapWeapon() {
-  const p = game.player.downed ? game.player2 : game.player;
+function swapWeapon(p=game.player) {
+  if (!alive(p)) return;
   if (!p.weapons[1]) {
     floatText(p.x, p.y - 16, '1 WEAPON ONLY', '#b8a8c9');
     return;
@@ -1261,6 +1265,7 @@ function updatePlayer(dt, p = game.player) {
     const jStats = jordanStats(p);
     if (jStats) speed *= jStats.moveMult;
     if (rStats) speed *= rStats.moveMult * (p.rollerBoostT > 0 ? 1 + rStats.bounceBoost : 1);
+    if (game.party?.trick==='rush') speed *= 1.30;
     if (game.invaderSoul) speed *= 1.12;
     if (p.hasSunlitDew) speed *= SUNLIT_DEW_PASSIVE.speedMult;
     if(p.grudgeTimer>0)speed*=1.16;
@@ -1427,7 +1432,7 @@ function updatePickups(dt) {
       if (alive(other)) p=other;
     }
     const hatMagnet = p.headgear === 'hat' ? (itemLevel(p, 'hat') >= 4 ? 115 : 72) : 48;
-    const magnet = hatMagnet + (p.buff?.id === 'catward' ? 40 : 0);
+    const magnet = (hatMagnet + (p.buff?.id === 'catward' ? 40 : 0)) * (game.party?.trick==='magnet' ? 3 : 1);
     item.bob = (item.bob || 0) + dt * 4;
     if (item.arcT !== undefined) item.arcT = Math.min(item.arcDuration, item.arcT + dt);
     const yoink = item.yoinked === true && canGhostYoink(p,item);
@@ -1579,6 +1584,13 @@ function update(dt) {
     updatePlayer(dt);
     game.cam.x=game.camX; game.cam.y=game.camY; game.cam.zoom=1;
   } else {
+    if (game.partyEnabled && tickParty(game,dt)) {
+      for (const body of getLivingPlayers(game)) {
+        spawnParticles(body.x,body.y,'#ff73cf',9,98);
+        spawnParticles(body.x,body.y,'#59f2ff',9,84);
+      }
+      SFX.jackpotSave();
+    }
     input.pollPad?.();
     if (game.mode!=='play' || game.paused) return;
     for (let index=0;index<2;index++) {
@@ -1794,8 +1806,10 @@ if (hasDOM) {
   if (window.matchMedia?.('(pointer: fine)').matches && document.getElementById('duoKeys')?.querySelectorAll) {
     game.controls=loadControls(undefined, preferences.keys);
     try { game.coop=globalThis.localStorage?.getItem('cc_coop_v1')==='true'; } catch {}
-    bindDesktopOptions(game, enabled => {
+    game.partyEnabled=game.coop && loadParty();
+    bindDesktopOptions(game, (enabled,party) => {
       setCoopEnabled(game,enabled);
+      setPartyEnabled(game,party);
       game.keyboard=keyboardMap(game.controls,enabled,preferences.keys);
       ui.interactKey.textContent=keyLabel(game.controls.p1.interact);
       if (game.mode==='play') refreshHud();

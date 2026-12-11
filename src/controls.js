@@ -1,6 +1,6 @@
 export const DEFAULT_CONTROLS = {
-  p1: { up:'KeyW', down:'KeyS', left:'KeyA', right:'KeyD', attack:'Space', dash:'ShiftLeft', interact:'KeyE' },
-  p2: { up:'ArrowUp', down:'ArrowDown', left:'ArrowLeft', right:'ArrowRight', attack:'Enter', dash:'ShiftRight', interact:'Quote' }
+  p1: { up:'KeyW', down:'KeyS', left:'KeyA', right:'KeyD', attack:'Space', dash:'ShiftLeft', interact:'KeyE', swap:'KeyQ' },
+  p2: { up:'ArrowUp', down:'ArrowDown', left:'ArrowLeft', right:'ArrowRight', attack:'Enter', dash:'ShiftRight', interact:'Quote', swap:'Slash' }
 };
 const key = 'cc_controls_v1';
 const defaults = () => ({p1:{...DEFAULT_CONTROLS.p1}, p2:{...DEFAULT_CONTROLS.p2}});
@@ -52,7 +52,7 @@ export function keyboardMap(controls, coop, legacy) {
       if (!used.has(code) && !code.startsWith('Arrow')) map[action].push(code);
     }
   }
-  for (const action of ['pause','swap']) map[action]=legacy[action].filter(code=>!used.has(code));
+  map.pause=legacy.pause.filter(code=>!used.has(code));
   return map;
 }
 
@@ -61,9 +61,13 @@ export function bindDesktopOptions(game, change, resetInput) {
   const panel = byId('panelControls'), grid = byId('duoKeys'), button = byId('coopToggle');
   if (!panel || !grid || !button) return;
   byId('duoControls').hidden = false;
+  const party = byId('partyToggle');
   let listening;
   function refresh(enabled=game.coop) {
-    change(enabled);
+    change(enabled, enabled && game.partyEnabled);
+    party.disabled = !game.coop;
+    party.textContent = 'Party Mode: '+(game.partyEnabled?'ON':'OFF');
+    party.setAttribute('aria-pressed',String(!!game.partyEnabled));
     listening = null;
     resetInput();
     button.textContent = 'Local Co-op (2P): ' + (game.coop?'ON':'OFF');
@@ -73,7 +77,7 @@ export function bindDesktopOptions(game, change, resetInput) {
   }
   for (const action of Object.keys(DEFAULT_CONTROLS.p1)) {
     const label = document.createElement('span');
-    label.textContent = action[0].toUpperCase()+action.slice(1);
+    label.textContent = action==='swap' ? 'Swap weapon' : action[0].toUpperCase()+action.slice(1);
     grid.append(label);
     for (const player of ['p1','p2']) {
       const b = document.createElement('button');
@@ -94,6 +98,7 @@ export function bindDesktopOptions(game, change, resetInput) {
     if (e.code !== 'Escape') game.controls=saveControls(rebindControl(game.controls,player,action,e.code));
     refresh();
   },true);
+  party.onclick = () => { game.partyEnabled=!game.partyEnabled; refresh(); };
   button.onclick = () => refresh(!game.coop);
   byId('duoReset').onclick = () => { game.controls=resetControls(); refresh(); };
   refresh();

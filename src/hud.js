@@ -1,6 +1,7 @@
+import { formatKeyCode } from './controls.js?v=2';
 import { SPRITES } from './sprites.js?v=35';
 import { spriteIcon, setSpriteImage } from './item-icons.js?v=92';
-import { attackBlocked, dashRestricted } from './combat.js?v=103';
+import { attackBlocked, dashRestricted } from './combat.js?v=104';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
 } from './content.js?v=36';
@@ -49,15 +50,33 @@ function updateActionRing(button, ring, fill, unavailable) {
 }
 
 export function bindHud(game, ui) {
-  let weapon;
+  let weapon, partnerMeter;
 
   function refreshHud() {
     const player = game.player;
     const pill=ui.partnerStatus, b=game.player2;
+    if (ui.swapHint) {
+      ui.swapHint.hidden=!game.controls || !player.weapons[1];
+      if (!ui.swapHint.hidden) {
+        const keys=game.controls;
+        ui.swapHint.textContent='Swap weapon · '+(game.coop?'P1 ':'')+'['+formatKeyCode(keys.p1.swap)+']'
+          +(game.coop?' · P2 ['+formatKeyCode(keys.p2.swap)+']':'');
+      }
+    }
+    if (ui.partyBanner && !game.party) ui.partyBanner.hidden=true;
     if (pill) {
       pill.hidden=!game.coop || !b;
       if (!pill.hidden && pill.querySelector) {
         pill.querySelector('canvas').getContext('2d').drawImage(SPRITES.player2_0,0,0);
+        const held=pill.querySelector('.held');
+        const def=WEAPONS[b.weapons[b.activeSlot]];
+        const ctx=held.getContext('2d');
+        ctx.clearRect(0,0,16,16);
+        ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(SPRITES[def.sprite],0,0,16,16);
+        held.title='P2 · '+def.name;
+        partnerMeter=pill.querySelector('progress');
+        partnerMeter.hidden=!def.summonsTung || b.downed;
         const badges=(b.hangoverShield?' HIC':'')+(b.sunlitDewCharges?' DEW':'')+(b.vaultAegisCharges?' AEG':'');
         pill.querySelector('span').textContent='P2 '+(b.downed?'DOWN':Math.ceil(b.hp)+'/'+b.maxHp+badges);
         pill.classList.toggle('down',b.downed);
@@ -147,6 +166,15 @@ export function bindHud(game, ui) {
 
   function updateMeters() {
     const player = game.player;
+    if (game.coop && partnerMeter && !partnerMeter.hidden) {
+      partnerMeter.value=cooldownProgress(game.player2.sahurCd,game.player2.sahurCdDuration);
+    }
+    const round=game.party;
+    if (round && ui.partyBanner && round.displayed!==Math.ceil(round.remaining)) {
+      round.displayed=Math.ceil(round.remaining);
+      ui.partyBanner.hidden=false;
+      ui.partyBanner.textContent='♫ '+round.name+' · '+round.displayed+'s\n'+round.hint;
+    }
     const dashBlocked = dashRestricted(player);
     const dashFill = dashBlocked ? 0 : cooldownProgress(player.dashCd, player.dashCooldownDuration);
     updateActionRing(ui.btnDash, ui.dashCooldownRing, dashFill, dashBlocked || player.dashCd > 0);
