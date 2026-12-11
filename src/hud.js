@@ -1,7 +1,7 @@
 import { formatKeyCode } from './controls.js?v=2';
 import { SPRITES } from './sprites.js?v=35';
 import { spriteIcon, setSpriteImage } from './item-icons.js?v=92';
-import { attackBlocked, dashRestricted } from './combat.js?v=104';
+import { attackBlocked, dashRestricted } from './combat.js?v=105';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
 } from './content.js?v=36';
@@ -173,7 +173,11 @@ export function bindHud(game, ui) {
     if (round && ui.partyBanner && round.displayed!==Math.ceil(round.remaining)) {
       round.displayed=Math.ceil(round.remaining);
       ui.partyBanner.hidden=false;
-      ui.partyBanner.textContent='♫ '+round.name+' · '+round.displayed+'s\n'+round.hint;
+      const title='♫ '+round.name+' · '+round.displayed+'s';
+      const wildcard='★ '+round.show.title+' · '+round.wildName;
+      ui.partyBanner.textContent=round.displayed>14
+        ? title+'\n'+round.hint+'\n'+wildcard+'\n'+round.wildHint
+        : title+'\n'+wildcard;
     }
     const dashBlocked = dashRestricted(player);
     const dashFill = dashBlocked ? 0 : cooldownProgress(player.dashCd, player.dashCooldownDuration);

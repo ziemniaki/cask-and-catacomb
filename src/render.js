@@ -1,3 +1,4 @@
+import { NEON } from './party.js?v=2';
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
 import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=11';
 import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=36';
@@ -397,7 +398,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   const terrain = document.createElement('canvas');
   const terrainCtx = terrain.getContext('2d');
   const animatedTiles = [];
-  let terrainFloor, terrainPalette;
+  let terrainFloor, terrainPalette, terrainShow;
   function paintTerrain(floor, pal) {
     terrain.width = floor.w * TILE;
     terrain.height = floor.h * TILE;
@@ -563,10 +564,74 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if(!f.vaultChest.opened){circle('#ffaa3328',f.vaultChest.x,f.vaultChest.y,14);drawSprite(f.vaultChest.sprite,f.vaultChest.x,f.vaultChest.y,16,16);}
   }
 
-  function drawTiles(floor, time, escape, theme) {
+  // Bake each monster silhouette once per frame of its walk cycle and dye.
+  const dyes = new Map();
+  function dyeMob(sprite, color, size) {
+    let palette=dyes.get(color);
+    if (!palette) dyes.set(color,palette=new Map());
+    let image=palette.get(sprite);
+    if (!image) {
+      const base=SPRITES[sprite];
+      image=document.createElement('canvas');
+      image.width=base.width;
+      image.height=base.height;
+      const ink=image.getContext('2d');
+      ink.drawImage(base,0,0);
+      ink.globalCompositeOperation='source-in';
+      ink.fillStyle=color;
+      ink.fillRect(0,0,image.width,image.height);
+      palette.set(sprite,image);
+    }
+    ctx.globalAlpha=.48;
+    ctx.drawImage(image,Math.floor(-size/2),Math.floor(-size/2),size,size);
+    ctx.globalAlpha=1;
+  }
+
+  function disco(game, x, y) {
+    const hue=game.party.show.hue;
+    const t=reducedMotion.matches ? 0 : game.time;
+    const top=viewTop-8;
+    ctx.save();
+    for(let i=0;i<5;i++) {
+      const a=i*1.257+t*.91;
+      const u=x+Math.sin(a)*112, v=y+Math.cos(a*2+t*.46)*62;
+      const color=NEON[(hue+i)%NEON.length];
+      ctx.globalAlpha=.10;
+      ctx.fillStyle=color;
+      ctx.beginPath();
+      ctx.moveTo(x+(i-2)*56,top);
+      ctx.lineTo(u-31,v);
+      ctx.lineTo(u+31,v);
+      ctx.fill();
+      ctx.globalAlpha=.19;
+      ctx.beginPath();
+      ctx.ellipse(u,v,31,13,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha=.76;
+      rect(color,u-2,v,5,1);
+      rect(color,u,v-2,1,5);
+    }
+    ctx.restore();
+  }
+
+
+  function drawTiles(floor, time, escape, theme, show) {
     if(floor.realmId==='vault'){drawVaultBackground(floor);return;}
     const pal = floor.depth === 0 || floor.daylight ? null : getFloorPalette(theme, floor.depth);
-    if (floor !== terrainFloor || pal !== terrainPalette) paintTerrain(floor, pal);
+    if (floor !== terrainFloor || pal !== terrainPalette || show!==terrainShow) {
+      paintTerrain(floor,pal);
+      terrainShow=show;
+      if (show && !floor.isPocket) {
+        for(let y=0;y<floor.h;y++) for(let x=0;x<floor.w;x++) {
+          if(floor.grid[y][x]!==T.FLOOR) continue;
+          const tint=NEON[(show.hue+((x+y)%2)*2+(x*y%5===1?1:0))%NEON.length];
+          terrainCtx.fillStyle=tint+'47';
+          terrainCtx.fillRect(x*TILE+1,y*TILE+1,TILE-2,TILE-2);
+          terrainCtx.fillStyle=tint+'88';
+          terrainCtx.fillRect(x*TILE+2,y*TILE+2,5,1);
+        }
+      }
+    }
     ctx.drawImage(terrain, 0, 0);
 
     if (floor.hasIce) drawIce(floor, time);
@@ -923,6 +988,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         }
       } else {
         drawSprite(sprite, 0, 0, s);
+      }
+      if (game.party?.show && enemy.hurtFlash<=0 && enemy.state!=='materializing') {
+        const show=game.party.show;
+        dyeMob(sprite,show.colors.get(enemy) || NEON[show.hue],s);
       }
       if (enemy.isInvader && !(enemy.hurtFlash > 0)) {
         drawShoes(enemy.shoes);
@@ -1286,6 +1355,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
       if(shot.isSunDart||shot.isVaultDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
+      } else if(shot.cat){
+        rect('#ff72c8',-11,-2,7,2);
+        rect('#58ffe2',-9,0,6,2);
+        drawSprite('cat_tux',0,0,12);
       } else if(shot.kind==='confetti'){
         rect(shot.color,-5,-1,8,2);
         rect('#fff6b8',0,-3,2,6);
@@ -1615,7 +1688,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     viewTop = camY - y / zoom;
     viewRight = viewLeft + width / zoom;
     viewBottom = viewTop + height / zoom;
-    drawTiles(f, game.time, game.escapeMode, game.dungeonTheme);
+    drawTiles(f, game.time, game.escapeMode, game.dungeonTheme, game.party?.show);
+    if (game.party?.show) disco(game,camX,camY);
     drawScenery(game);
     drawPickups(f.pickups, game.time, game.potionColors);
     drawActors(game, playerX, playerY);

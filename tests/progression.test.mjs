@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCombat } from '../src/combat.js?v=104';
+import { createCombat } from '../src/combat.js?v=105';
 import {
   T, collidesWorld, generateDungeonFloor, getNavigation, makeEnemy,
   tileIndex, updateFloorClearance, freezeFloorArea, isPointOnIce, updateFloorIce,
@@ -2290,7 +2290,7 @@ test('pause shortcuts, touch controls and auto-pause work on repeat and visibili
 
 test('game and input modules import safely in a DOM-free Node process', async () => {
   const {execFileSync}=await import('node:child_process');
-  const result=execFileSync(process.execPath,['--input-type=module','-e',"await import('./src/game.js?v=156'); const {bindInputs}=await import('./src/input.js?v=90'); const {createRenderer}=await import('./src/render.js?v=105'); createRenderer(null).draw({}); const i=bindInputs({}); i.reset(); if(i.attacking() || i.movement().x || i.movement().y)process.exit(1);"],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+  const result=execFileSync(process.execPath,['--input-type=module','-e',"await import('./src/game.js?v=157'); const {bindInputs}=await import('./src/input.js?v=90'); const {createRenderer}=await import('./src/render.js?v=106'); createRenderer(null).draw({}); const i=bindInputs({}); i.reset(); if(i.attacking() || i.movement().x || i.movement().y)process.exit(1);"],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   assert.equal(result,'');
 });
 
@@ -2377,7 +2377,7 @@ test('Grass rendering uses only two bevel-joined strokes per vine without gradie
   const strokes=metrics.strokes.filter(s=>['rgba(72, 230, 96, 0.28)','#d6ff9e','#6dff72'].includes(s.style));
   assert.equal(strokes.length,4);assert(strokes.every(s=>s.join==='bevel'));assert.deepEqual(strokes.map(s=>s.width),[6,2.4,6,2.4]);
   assert.equal(metrics.gradients.length,gradients);assert.equal(metrics.canvasCreates,creates);
-  const {readFile}=await import('node:fs/promises');const source=await readFile(new URL('../src/render.js?v=105',import.meta.url),'utf8');assert.equal(source.includes('shadowBlur'),false);
+  const {readFile}=await import('node:fs/promises');const source=await readFile(new URL('../src/render.js?v=106',import.meta.url),'utf8');assert.equal(source.includes('shadowBlur'),false);
 });
 
 test('Gravelord enemies have exact unscaled encounter stats and never enter random floor pools', async () => {
@@ -2825,7 +2825,7 @@ test('blight and laser render with flat pixels and cached lighting, with no fram
   game.player.buff={id:'nightvision'};metrics.fills=[];renderer.draw(game);renderer.draw(game);
   assert(metrics.fills.some(fill=>fill.style==='rgba(4,24,10,0.24)'));
   assert.equal(metrics.gradients.length,gradients);assert.equal(metrics.canvasCreates,creates);
-  const source=await readFile(new URL('../src/render.js?v=105',import.meta.url),'utf8');
+  const source=await readFile(new URL('../src/render.js?v=106',import.meta.url),'utf8');
   assert(!source.includes('shadowBlur'));assert(!/\.clip\s*\(/.test(source));
   assert(!source.slice(source.indexOf('  function drawTiles(')).includes('createRadialGradient'));
 });
@@ -4455,7 +4455,7 @@ test('pause retreat works without movement in either realm or mode and keeps the
 });
 
 import { DEFAULT_CONTROLS, loadControls, rebindControl, resetControls, saveControls, keyboardMap, formatKeyCode } from '../src/controls.js?v=2';
-import { setCoopEnabled, getDoorOccupancy, computeCoopCameraTarget, getNearestLivingPlayer, tether } from '../src/coop.js?v=2';
+import { setCoopEnabled, getDoorOccupancy, computeCoopCameraTarget, getNearestLivingPlayer, tether } from '../src/coop.js?v=3';
 
 async function twins() {
   const {gameFixture}=await import('./game-fixture.mjs');
@@ -4623,7 +4623,7 @@ test('enemy projectiles and loose hearts reach P2 independently of P1',async()=>
   assert.equal(b.hp,b.maxHp);
 });
 
-import { tickParty, setPartyEnabled, loadParty, PARTY_SECONDS } from '../src/party.js?v=1';
+import { tickParty, setPartyEnabled, loadParty, PARTY_SECONDS } from '../src/party.js?v=2';
 
 test('shared pack allows separate swaps via Q, Slash and remapped codes',async()=>{
   const {game:g,browser,usePickup,combat}=await twins();
@@ -4687,7 +4687,7 @@ test('party deck cycles 16 distinct combinations, respects pause and never activ
   assert.equal(seen.size,16);
   g.paused=true;tickParty(g,5);assert.equal(g.party.remaining,PARTY_SECONDS);
   g.paused=false;
-  g.party.attack='fan';g.party.trick='burst';
+  g.party.attack='fan';g.party.trick='burst';g.party.wild='relay';
   combat.attack(g.player2);
   assert.equal(g.projectiles.length,2);
   combat.dash({x:1,y:0},g.player2);
@@ -4700,4 +4700,105 @@ test('party deck cycles 16 distinct combinations, respects pause and never activ
   assert.equal(g.partyRun,true);
   setPartyEnabled(g,true,storage);
   assert.equal(tickParty(g,1),false);
+});
+
+test('Party wildcards shuffle independently, recast ordinary mobs and restore the whole run on opt-out',async()=>{
+  const {game:g,enterFloor,renderer,metrics}=await twins();
+  enterFloor(2,false);
+  const f=g.curFloor;
+  const mob=makeEnemy('zombie',g.player,2,true);
+  const boss=makeEnemy('wolf',g.player,2,true,false,true);
+  f.enemies.push(mob,boss);
+  assert.equal(tickParty(g,.1),false);
+  assert.equal(mob.type,'zombie');
+  setPartyEnabled(g,true);
+  const wild=new Set();
+  for(let i=0;i<16;i++){
+    tickParty(g,20,()=>0);
+    wild.add(g.party.wild);
+  }
+  assert.equal(wild.size,16);
+  assert.equal(mob.type,'bat');
+  assert.equal(mob.isInitial,true);
+  assert.equal(boss.type,'wolf');
+  assert.ok(g.party.show.colors.get(mob));
+  renderer.draw(g);
+  const {canvasCreates,imageReads}=metrics;
+  renderer.draw(g);
+  assert.equal(metrics.canvasCreates,canvasCreates);
+  assert.equal(metrics.imageReads,imageReads);
+  mob.hp=2;
+  enterFloor(3,false);
+  setPartyEnabled(g,false);
+  assert.equal(mob.type,'zombie');
+  assert.equal(mob.ai,'zombie');
+  assert.equal(mob.hp,2);
+  assert.equal(g.party,null);
+});
+
+test('Party cats stack with fan, partner echo uses the other body, and opting out clears bonus shots',async()=>{
+  const {game:g,combat}=await twins();
+  setPartyEnabled(g,true);
+  tickParty(g,.01);
+  Object.assign(g.party,{wild:'cats',attack:'fan'});
+  combat.attack(g.player2);
+  assert.equal(g.projectiles.length,3);
+  assert.ok(g.projectiles.every(s=>s.cat && s.bounces===2 && s.ownerId===2));
+  Object.assign(g.party,{wild:'mirror',attack:'rapid'});
+  combat.attack(g.player);
+  assert.equal(g.projectiles[3].ownerId,2);
+  assert.equal(g.projectiles[3].launchOrigin.x,g.player2.x);
+  const ordinary={kind:'arrow'};
+  g.projectiles.push(ordinary);
+  setPartyEnabled(g,false);
+  assert.deepEqual(g.projectiles,[ordinary]);
+});
+
+test('Party alternation rewards teamwork and soda refills both dashes on a kill',async()=>{
+  const {game:g,combat}=await twins();
+  setPartyEnabled(g,true);
+  tickParty(g,.01);
+  Object.assign(g.party,{wild:'relay',attack:'rapid'});
+  const e=makeEnemy('zombie',g.player,1);
+  e.hp=e.maxHp=60;
+  g.curFloor.enemies.push(e);
+  const strike=owner=>combat.damageEnemy(e,2,0,0,false,0,false,true,'weapon','sword',{owner});
+  strike(g.player);
+  const hp=e.hp;
+  strike(g.player);
+  strike(g.player2);
+  assert.equal(hp-e.hp,9);
+  g.party.wild='soda';
+  g.player.dashCd=g.player2.dashCd=2;
+  e.hp=1;
+  strike(g.player2);
+  assert.equal(g.player.dashCd,0);
+  assert.equal(g.player2.dashCd,0);
+});
+
+test('Party beat effects fire at controlled intervals and respect pause and pocket encounters',async()=>{
+  const {game:g,combat,enterFloor,enterPocketRealm}=await twins();
+  setPartyEnabled(g,true);
+  tickParty(g,.01);
+  const r=g.party;
+  r.wild='lawn';
+  tickParty(g,.51);
+  combat.updateEnemies(.01);
+  assert.equal(g.projectiles.length,6);
+  tickParty(g,.1);
+  combat.updateEnemies(.01);
+  assert.equal(g.projectiles.length,6);
+  g.paused=true;
+  const before=r.remaining;
+  tickParty(g,5);
+  assert.equal(r.remaining,before);
+  g.paused=false;
+  g.meadowTargetFloor=2;
+  enterFloor(2,false);
+  const {x,y}=g.curFloor.portal;
+  for(const body of [g.player,g.player2]) Object.assign(body,{x,y});
+  assert.ok(enterPocketRealm(g.curFloor.portal));
+  tickParty(g,.01);
+  assert.deepEqual(g.curFloor.enemies.map(e=>e.type).sort(),['ent','unicorn','unicorn']);
+  assert.ok(g.curFloor.enemies.every(e=>!r.originals.has(e)));
 });

@@ -1,4 +1,4 @@
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=2';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=3';
 import { pickInvaderProfile } from './invaders.js?v=7';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=11';
 import { recordAchievementEvent } from './achievements.js?v=36';
@@ -331,6 +331,19 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       floatText(captive.x, captive.y - 18, 'FREED!', '#59ff88');
     }
     game.kills++;
+    switch (game.party?.wild) {
+      case 'soda':
+        game.player.dashCd=game.player2.dashCd=0;
+        floatText(enemy.x,enemy.y-20,'REFILL!', '#77ffff');
+        break;
+      case 'payout':
+        f.pickups.push({kind:'gem',val:33,x:enemy.x,y:enemy.y,bob:0});
+        particles(enemy.x,enemy.y,'#ffde47',9,100);
+        break;
+      case 'nova':
+        for(let i=0;i<4;i++) partySpark(p, Math.PI/2*i+game.time,i,enemy);
+        break;
+    }
     if(enemy.isGoldRat||enemy.isCaskImp){
       const pos=invaderLootSpot(f,enemy.x,enemy.y);
       if(enemy.isGoldRat){particles(pos.x,pos.y,'#ffd452',18,120);SFX.victory();sprayGold(pos.x,pos.y,Math.round((120+f.depth*35)*killGoldMult));
@@ -471,6 +484,20 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if(playerAttack&&game.player.pourId==='rage'&&game.curFloor.depth===1){kx*=2.2;ky*=2.2;}
     if (playerAttack && game.party) {
       const a=game.player, b=game.player2;
+      const body=opts?.owner || attacker || a;
+      const round=game.party;
+      if (round.wild==='jack' && !isDot && ++round.hits%7===0) {
+        amount+=17;
+        floatText(enemy.x,enemy.y-20,'SEVEN!', '#ffd452');
+      }
+      if (round.wild==='relay' && !isDot) {
+        if (round.lastHit && round.lastHit!==body) {
+          amount+=5;
+          floatText(enemy.x,enemy.y-20,'TAG!', '#ff8bdf');
+        }
+        round.lastHit=body;
+      }
+      if (round.wild==='yo') { kx*=-1; ky*=-1; }
       if (game.party.attack==='pinball') { kx*=3; ky*=3; }
       if (game.party.attack==='duet' && alive(a) && alive(b) && (a.x-b.x)**2+(a.y-b.y)**2<=72**2) amount+=3;
     }
@@ -503,6 +530,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (p.dashHits) p.dashHits.clear(); else p.dashHits = new Set();
     p.dashKills = 0;
     p.dashCd = dashCooldown(p) * (game.party?.trick==='dash' ? .5 : 1);
+    if (game.party?.wild==='bass' || game.party?.wild==='snow') partyPulse(p,game.party.wild);
     if (game.party?.trick==='burst') {
       for (let i=0;i<8;i++) partySpark(p,angle+i*Math.PI/4,i);
     }
@@ -758,20 +786,36 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function partySpark(p,angle,index) {
-    firePlayerShot(angle,225,{
-      kind:'confetti', dmg:2, critical:false, pierce:1, bounces:0,
-      color:index%2 ? '#ff72c8' : '#58ffe2', life:.48
-    },p);
+  function partyPulse(p,mode) {
+    const f=game.curFloor, ice=mode==='snow', radius=mode==='halo'?52:76;
+    particles(p.x,p.y,ice?'#78faff':'#ff73cf',10,130);
+    for(let i=f.enemies.length-1;i>=0;i--) {
+      const e=f.enemies[i], dx=e.x-p.x, dy=e.y-p.y;
+      if(e.hp<=0 || dx*dx+dy*dy>radius*radius || !hasLineOfSight(f,p.x,p.y,e.x,e.y)) continue;
+      if(ice) e.freezeT=Math.max(e.freezeT||0,1.35);
+      else damageEnemy(e,mode==='halo'?3:5,dx*5,dy*5,false,0,false,true,'party',null,{owner:p});
+    }
   }
 
-  function firePlayerShot(angle, speed, props, p=attacker || game.player) {
+  function partySpark(p,angle,index,origin=p) {
+    if(game.projectiles.length>=80) return;
+    firePlayerShot(angle,225,{
+      kind:'confetti', cat:game.party.wild==='cats', dmg:2, critical:false, pierce:1, bounces:game.party.wild==='cats'?2:0,
+      color:index%2 ? '#ff72c8' : '#58ffe2', life:.48
+    },p,origin);
+  }
+
+  function firePlayerShot(angle, speed, props, p=attacker || game.player, origin=p) {
+    if(game.party?.wild==='boing') {
+      props.originalBounces=props.bounces||0;
+      props.bounces=props.originalBounces+2;
+    }
     const vx = Math.cos(angle), vy = Math.sin(angle);
-    const muzzleX = p.x + 10 * vx, muzzleY = p.y + 10 * vy;
-    const clear = hasLineOfSight(game.curFloor, p.x, p.y, muzzleX, muzzleY);
+    const muzzleX = origin.x + 10 * vx, muzzleY = origin.y + 10 * vy;
+    const clear = hasLineOfSight(game.curFloor, origin.x, origin.y, muzzleX, muzzleY);
     game.projectiles?.push({
-      from: 'player', ownerId:p.id||1, weaponId: activeWeapon(p).id, x: clear ? muzzleX : p.x, y: clear ? muzzleY : p.y,
-      launchOrigin: {x: p.x, y: p.y},
+      from: 'player', ownerId:p.id||1, weaponId: activeWeapon(p).id, x: clear ? muzzleX : origin.x, y: clear ? muzzleY : origin.y,
+      launchOrigin: {x: origin.x, y: origin.y},
       vx: vx * speed, vy: vy * speed, hit: new Set(), ...props
     });
   }
@@ -1174,6 +1218,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
     const aimRange = w.type === 'melee' ? Math.max(76, w.range + 28) : 220;
     const angle = aimAngle(aimRange, w.type === 'melee', !!w.phasing);
+    if (game.party?.wild==='cats' || (game.party?.wild==='boing' && w.type==='melee')) partySpark(p,angle,0);
+    if (game.party?.wild==='mirror') {
+      const other=p===game.player ? game.player2 : game.player;
+      if(alive(other)) partySpark(other,angle,1);
+    }
     if (game.party?.attack==='fan') {
       partySpark(p,angle-.28,0);
       partySpark(p,angle+.28,1);
@@ -2097,6 +2146,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
     }
 
+    if (game.party?.wild==='panic' && game.party.count%4<2 && visible && d<105 &&
+        !e.specialOnly && !e.isFloorBoss && !e.grabbing && e.state!=='lunge') {
+      heading=angle+Math.PI;
+      speed=105;
+      followRoute=false;
+    }
     const iceImmune = e.type === 'lich' || e.type === 'skeleton' || e.type === 'dreadSkeleton';
     const onIce = !iceImmune && isPointOnIce(f, e.x, e.y);
     if (speed > 0) {
@@ -2244,6 +2299,13 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
   function updateEnemies(dt) {
     const f = game.curFloor;
     const p = game.player;
+    const round=game.party;
+    if (round?.beat && (round.wild==='lawn' || (round.wild==='halo' && round.count%4===0))) {
+      for (const body of getLivingPlayers(game)) {
+        if (round.wild==='halo') partyPulse(body,'halo');
+        else for(let j=0;j<3;j++) partySpark(body,round.count*.42+j*2*Math.PI/3,j);
+      }
+    }
     const landingProtected = protectedOnArrival() && (!game.coop || protectedOnArrival(game.player2));
     if (game.player2?.grabbedBy && game.player2.grabbedBy.hp<=0) game.player2.grabbedBy=null;
     if (p?.grabbedBy && (p.grabbedBy.hp <= 0 || !f.enemies.includes(p.grabbedBy))) {
@@ -2258,6 +2320,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
 
       e.slowT = Math.max(0, (e.slowT || 0) - dt);
+      if(round?.wild==='freeze' && round.beat && round.count%4===0 && !e.grabbing)
+        e.freezeT=Math.max(e.freezeT||0,.86);
       e.freezeT = Math.max(0, (e.freezeT || 0) - dt);
       e.mudSlowT = Math.max(0, (e.mudSlowT || 0) - dt);
       if (e.freezeT <= 0) e.animT += dt;
@@ -2460,7 +2524,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         shot.vx = Math.cos(next) * speed;
         shot.vy = Math.sin(next) * speed;
       }
-      const x = shot.x + shot.vx * dt, y = shot.y + shot.vy * dt;
+      const step=game.party?.wild==='matrix' && shot.from==='enemy' ? dt*.5 : dt;
+      const x = shot.x + shot.vx * step, y = shot.y + shot.vy * step;
       const p=getNearestLivingPlayer(game,x,y);
       const origin = shot.launchOrigin || shot;
       const dx = x - origin.x, dy = y - origin.y;

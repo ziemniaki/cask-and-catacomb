@@ -1,4 +1,4 @@
-import { setPartyEnabled } from './party.js?v=1';
+import { setPartyEnabled } from './party.js?v=2';
 import { collidesWorld, collidesProps } from './world.js?v=96';
 
 export const MIN_COOP_ZOOM = 0.62;

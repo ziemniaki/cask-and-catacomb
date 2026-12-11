@@ -1,25 +1,25 @@
-import { loadParty, setPartyEnabled, tickParty } from './party.js?v=1';
-import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=2';
-export * from './coop.js?v=2';
+import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=2';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=3';
+export * from './coop.js?v=3';
 import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=2';
 import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=92';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=7';
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=36';
 import { createAchievementUI } from './ui.js?v=40';
-import { bindHud } from './hud.js?v=111';
+import { bindHud } from './hud.js?v=112';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
 import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=113';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=104';
+import { createCombat } from './combat.js?v=105';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=36';
 import { bindInputs } from './input.js?v=90';
-import { createRenderer } from './render.js?v=105';
+import { createRenderer } from './render.js?v=106';
 import { buildAllSprites } from './sprites.js?v=35';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
@@ -434,6 +434,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   game.maxDepth = Math.max(game.maxDepth, depth);
   game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab, meadowTargetFloor:game.meadowTargetFloor, vaultTargetFloor:game.vaultTargetFloor});
   const f = game.curFloor = game.floors[depth];
+  if (game.party) partyFloor(game);
 
   updateDungeonClock();
   (game.tungs ||= []).length = 0;
