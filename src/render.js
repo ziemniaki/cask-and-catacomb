@@ -1,12 +1,14 @@
+import { paintOrrery, star, halo, chart } from './orrery-art.js?v=1';
+import { readings } from './orrery.js?v=1';
 import { paintBelfry, bell, plume, cue, cues } from './belfry-art.js?v=1';
 import { createMangaOverlay, paintScreen, paintMat, paintTorii } from './manga.js?v=1';
-import { NEON } from './party.js?v=5';
+import { NEON } from './party.js?v=6';
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
 import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=12';
 import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=39';
 import { SPRITES } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=99';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=100';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -412,8 +414,9 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       terrainCtx.fillStyle = color;
       terrainCtx.fillRect(x, y, w, h);
     }
-    if(floor.belfry) {
-      paintBelfry(terrainCtx,fill,terrainVow);
+    if(floor.towerLevel) {
+      if(floor.orrery) paintOrrery(terrainCtx,fill,terrainVow);
+      else paintBelfry(terrainCtx,fill,terrainVow);
       animatedTiles.push({tile:T.DOWN,x:168,y:264});
       terrainFloor=floor;
       terrainPalette=pal;
@@ -650,6 +653,12 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     }
     ctx.drawImage(terrain, 0, 0);
 
+    if(floor.belfry && floor.stairsUpPos){
+      rect('#141329',169,49,22,22);
+      outline('#b79464',169,49,22,22);
+      for(let i=0;i<4;i++) rect('#deb472',173+i,66-4*i,14-2*i,2);
+      star(rect,180,43,5);
+    }
     if (floor.hasIce) drawIce(floor, time);
     for (const tile of floor.blightTiles || []) {
       if (!inView(tile.tx * TILE, tile.ty * TILE, TILE)) continue;
@@ -677,15 +686,14 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
           }
           break;
         case T.UP:
+          if(floor.depth===0){
+            rect('#39271f',x+3,y+3,18,18);
+            for(let i=0;i<4;i++) rect('#aa8056',x+5+i,y+17-4*i,14-2*i,2);
+            continue;
+          }
           rect('#383047', x + 2, y + 2, TILE - 4, TILE - 4);
           for (let step = 0; step < 4; step++) {
             rect(escape ? '#ffcf4d' : '#9c92b0', x + 4 + step, y + 4 + step * 4, TILE - 8 - step * 2, 2);
-          }
-          if(floor.depth===0) {
-            outline('#ffd481',x+1,y+1,22,22);
-            bell(rect,x+12,y-11);
-            rect('#fff4b1',x+11,y+7,2,10);
-            for(let i=0;i<5;i++) rect('#fff4b1',x+11-i,y+5+i,2+i*2,1);
           }
           if (escape) outline('#48f5ff', x + 2, y + 2, TILE - 4, TILE - 4);
           break;
@@ -919,6 +927,26 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
 
   function drawActors(game, playerX, playerY) {
     const { curFloor: floor, player: p, time } = game;
+    if(floor.orrery && floor.stage!=='duel'){
+      // The clockwork runs only while the board is clear of attack warnings.
+      const a=reducedMotion.matches?0:time*.32;
+      for(let i=0;i<2;i++){
+        const radius=i?113:52, angle=i?Math.PI-a:a*1.6;
+        const x=Math.round(180+radius*Math.cos(angle)),y=Math.round(168+radius*Math.sin(angle));
+        circle('#131631',x,y,6);
+        circle(i?'#ce866e':'#8aafe4',x,y,4);
+        rect('#fff3bc',x-2,y-2,2,2);
+        if(i) rect('#f1c078',x-7,y,14,1);
+      }
+    }
+    if(floor.orrery && floor.stage==='quiet'){
+      shadow(180,96,12,3);
+      drawSprite('en_void_warlock',180,84,30,30);
+      halo(ctx,rect,180,84);
+      circle('#101535',180,168,16);
+      star(rect,180,168,11);
+    }
+    if(floor.orrery && floor.stage==='won') star(rect,180,168,6,'#ffe398');
     if (floor.belfry && floor.stage==='quiet') {
       shadow(180,96,12,3);
       drawSprite('en_knight0',180,84,30,30);
@@ -977,8 +1005,9 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       if (enemy.hp <= 0) continue;
       const s = enemy.size;
       // Ranged telegraphs can cross the viewport from outside it.
-      if(enemy.vesper) cue(ctx,enemy);
-      if (!enemy.vesper && enemy.state !== 'telegraph' && enemy.state !== 'aiming' && !inView(enemy.x, enemy.y, Math.max(42, s + 24))) continue;
+      if(enemy.meridian && enemy.state!=='open' && enemy.state!=='salute') chart(ctx,rect,enemy);
+      else if(enemy.duelist) cue(ctx,enemy);
+      if (!enemy.duelist && enemy.state !== 'telegraph' && enemy.state !== 'aiming' && !inView(enemy.x, enemy.y, Math.max(42, s + 24))) continue;
       shadow(enemy.x, enemy.y + s * 0.42, s * 0.45, s * 0.2);
       if (enemy.isInvader) circle('rgba(217, 38, 68, 0.24)', enemy.x, enemy.y + 1, 11.5 + Math.sin(time * 12) * 1.2);
       if (enemy.type === 'gravelord') circle('rgba(80,210,125,0.14)', enemy.x, enemy.y + 1, 30);
@@ -1049,7 +1078,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       }
       ctx.restore();
 
-      if(enemy.vesper) plume(rect,Math.floor(enemy.x),Math.floor(enemy.y+bob));
+      if(enemy.meridian) halo(ctx,rect,Math.floor(enemy.x),Math.floor(enemy.y+bob));
+      else if(enemy.vesper) plume(rect,Math.floor(enemy.x),Math.floor(enemy.y+bob));
       else if (enemy.isFloorBoss) {
         const crownY = enemy.y - s * 0.5 - 6 + bob + Math.sin(time * 5) * 1.2;
         drawSprite('gear_crown', enemy.x, crownY, 14, 14);
@@ -1094,7 +1124,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         ctx.restore();
       }
       if(enemy.isEnt)for(let i=0;i<(enemy.ironbark||0);i++){const x=enemy.x-6+i*7,y=enemy.y-s/2-12;rect('#463719',x,y,5,4);outline('#ffd452',x,y,5,4);}
-      if (!enemy.vesper && (enemy.hp < enemy.maxHp || enemy.isInvader)) {
+      if (!enemy.duelist && (enemy.hp < enemy.maxHp || enemy.isInvader)) {
         const w = Math.max(14, s);
         rect('#1a0c12', enemy.x - w / 2, enemy.y - s / 2 - 5, w, 3);
         rect('#ff4254', enemy.x - w / 2, enemy.y - s / 2 - 5, w * clamp(enemy.hp / enemy.maxHp, 0, 1), 3);
@@ -1735,16 +1765,16 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     }).observe(hud);
   }
   function drawGravelordBar(game) {
-    const boss = game.curFloor.enemies.find(e => (e.vesper || e.type === 'gravelord') && e.hp > 0);
+    const boss = game.curFloor.enemies.find(e => (e.duelist || e.type === 'gravelord') && e.hp > 0);
     if (!boss) return;
     const barWidth=Math.min(340,width-40),x=(width-barWidth)/2;
-    const y=boss.vesper ? Math.min(bossBarTop,Math.round(height*.19)) : bossBarTop;
+    const y=boss.duelist ? Math.min(bossBarTop,Math.round(height*.19)) : bossBarTop;
     rect('#0b0c10ee',x-6,y-22,barWidth+12,44);outline('#6d756e',x-6,y-22,barWidth+12,44);
     ctx.font='14px "VT323", monospace';ctx.textAlign='center';ctx.fillStyle='#e6ebd8';
-    ctx.fillText(boss.vesper ? 'DAME VESPER' : 'THE GRAVELORD',width/2,y-7);
-    rect('#1b2821',x,y,barWidth,8);rect(boss.vesper?'#f9be66':'#6be08e',x,y,barWidth*clamp(boss.hp/boss.maxHp,0,1),8);
+    ctx.fillText(boss.duelist ? boss.name.toUpperCase() : 'THE GRAVELORD',width/2,y-7);
+    rect('#1b2821',x,y,barWidth,8);rect(boss.meridian?'#80edff':boss.vesper?'#f9be66':'#6be08e',x,y,barWidth*clamp(boss.hp/boss.maxHp,0,1),8);
     ctx.font='11px "VT323", monospace';ctx.fillStyle='#e6ebd8';
-    ctx.fillText(boss.vesper ? cues[boss.state] : Math.max(0,Math.round(boss.hp*10)/10)+' / '+boss.maxHp,width/2,y+19);
+    ctx.fillText(boss.duelist ? (readings[boss.state] || cues[boss.state]) : Math.max(0,Math.round(boss.hp*10)/10)+' / '+boss.maxHp,width/2,y+19);
   }
 
   function draw(game, {fieldOfView = 100, compassArrows = true} = {}, previous, fraction = 1) {
@@ -1755,7 +1785,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (game.coop) zoom*=game.cam.zoom;
     ctx.imageSmoothingEnabled=false;
     const f = game.curFloor;
-    rect(f?.belfry?'#171527':f?.realmId==='vault'?'#140e0b':f?.daylight?'#154a7d':'#07050a', 0, 0, width, height);
+    rect(f?.towerLevel?'#171527':f?.realmId==='vault'?'#140e0b':f?.daylight?'#154a7d':'#07050a', 0, 0, width, height);
     if (!f || !game.player) return;
     const shake = game.mode === 'play' && !reducedMotion.matches ? game.shake : 0;
     const x = Math.floor(width / 2 + rand(-shake, shake));
@@ -1769,7 +1799,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       playerY = previous.playerY + (playerY - previous.playerY) * fraction;
     }
 
-    if(f.belfry) {
+    if(f.towerLevel) {
       // Keep every wind-up and both players in frame, even on narrow screens.
       const top=Math.min(bossBarTop,Math.round(height*.19))+24;
       zoom=Math.min(zoom,width/352,(height-top-16)/296);
@@ -1795,7 +1825,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       drawNightvisionEffect(game, x, y, camX, camY);
     }
     if (game.mode === 'play') {
-      if (compassArrows && !f.isPocket && !f.belfry) drawCompass(game);
+      if (compassArrows && !f.isPocket && !f.towerLevel) drawCompass(game);
       drawGlitchEffect(game);
       drawGravelordBar(game);
       if (game.player.godforsaken) {

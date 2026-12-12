@@ -1,15 +1,16 @@
 // Upstairs counts away from the dungeon. It never advances dungeon depth.
-import { T, makeEnemy, moveWithCollision, collidesWorld } from './world.js?v=99';
-import { getNearestLivingPlayer, scaleEnemy, alive } from './coop.js?v=6';
+import { T, makeEnemy, moveWithCollision, collidesWorld } from './world.js?v=100';
+import { getNearestLivingPlayer, scaleEnemy, alive } from './coop.js?v=7';
 import { SFX } from './audio.js?v=34';
 
 export const SPUR={name:'Vesper’s Spur', speed:1.08, recovery:.85};
-export function belfry() {
+const LENS={name:'Meridian’s Lens',speed:1.04,recovery:1,attack:.88};
+export function belfry(level=1) {
   const w=15,h=13;
   const grid=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>
     x===0 || x===w-1 || y<2 || y===h-1 ? T.WALL : T.FLOOR));
   grid[11][7]=T.DOWN;
-  return {depth:-1,daylight:true,belfry:true,w,h,grid,blightTiles:[],blightLookup:new Map(),
+  return {depth:-level,towerLevel:level,daylight:true,belfry:level===1,orrery:level===2,w,h,grid,blightTiles:[],blightLookup:new Map(),
     treasureFountains:[],iceTimers:new Float32Array(w*h),iceStyle:new Uint8Array(w*h),
     torches:[],pipes:[],cats:[],props:[],pickups:[],enemies:[],initialFoes:0,
     spawnUp:{x:180,y:240},stairsDownPos:{x:180,y:276},stairsOpen:true,
@@ -27,22 +28,31 @@ export function challenge(game) {
   if(f.stage!=='quiet') return;
   f.stage='duel';
   f.stairsOpen=false;
-  const hp=game.player.godforsaken?134:74;
-  const e=Object.assign(makeEnemy('knight',{x:180,y:84},1),{
-    isFloorBoss:true,vesper:true,name:'Dame Vesper',hp,maxHp:hp,coins:0,
+  const hp=f.orrery ? (game.player.godforsaken?166:90) : (game.player.godforsaken?134:74);
+  const e=Object.assign(makeEnemy(f.orrery?'voidWarlock':'knight',{x:180,y:84},1),{
+    isFloorBoss:true,duelist:true,vesper:f.belfry,meridian:f.orrery,name:f.orrery?'Sister Meridian':'Dame Vesper',hp,maxHp:hp,coins:0,
     size:30,knockResist:1,state:'salute',stateT:1.15,turn:0,side:1,readCd:0,dodgeCd:0
   });
   scaleEnemy(e,game.coop);
   f.enemies.push(e);
-  toll(293.66);
+  toll(f.orrery?493.88:293.66);
 }
 
-export function yieldDuel(game) {
+export function yieldDuel(game,enemy) {
   const f=game.curFloor;
   if(f.stage!=='duel') return;
   f.stage='won';
   f.stairsOpen=true;
-  game.trainingRelics.push(SPUR);
+  if(f.belfry) {
+    f.grid[2][7]=T.UP;
+    f.stairsUpPos={x:180,y:60};
+    f.fromOrrery={x:180,y:108};
+  }
+  game.trainingRelics.push(f.orrery?LENS:SPUR);
+  for(let i=0;i<f.towerLevel;i++) {
+    const x=Math.max(36,Math.min(324,enemy.x+(f.orrery?(i?12:-12):0)));
+    f.pickups.push({kind:'diamond',sprite:'item_diamond',val:500,x,y:enemy.y,bob:i*3});
+  }
   toll(440);
 }
 

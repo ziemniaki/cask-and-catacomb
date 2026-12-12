@@ -4,11 +4,17 @@ A dark fantasy pixel-art roguelike that starts in a tavern with two cats. Fight 
 
 ## +1 · The Last Belfry
 
-Take the gold stairs beside the bar. You can turn back until you ring the bell in the centre. In co-op, both standing players must gather at the bell. Once you ring, the stairs lock until Dame Vesper yields. Defeat ends the run.
+Look for wooden steps along the east wall of the Tavern. You can turn back until you ring the bell in the centre. In co-op, both standing players must gather at the bell. Once you ring, the stairs lock until Dame Vesper yields. Defeat ends the run.
 
 Vesper sidesteps incoming shots and circles between attacks. Step across the marked lane before she lunges. Leave the red disc before she sweeps. Every third attack rings the bell. Stand in the quiet centre or outside the ring. Gold marks her recovery, when direct hits deal 150% damage. She speeds up below half health.
 
-Vesper’s Spur gives the whole party 8% faster movement and 15% shorter dash cooldowns for the rest of the run. The gold star beside the floor number marks the reward. It stacks with equipment and other relics. The duel awards no gold or ordinary drops. Tower visits leave dungeon time, depth and floor progress alone.
+Vesper’s Spur gives the whole party 8% faster movement and 15% shorter dash cooldowns for the rest of the run. The gold star beside the floor number marks the reward. It stacks with equipment and other relics. Victory unlocks **For Whom the Bell Tolls** (400 points), drops one 500-gold diamond and opens the north stairs. Tower visits leave dungeon time, depth and floor progress alone.
+
+## +2 · The Starless Orrery
+
+Turn the dial to challenge Sister Meridian. In co-op both players must be nearby. Watch for the travelling star that reveals her next position. Starfall locks onto each player’s position. Move off the marks. During the cross, stand between the rays. During the eclipse, stay in the blue ring. Strike when the gold circle appears.
+
+Winning unlocks **Written in the Stars** (700 points) and drops two 500-gold diamonds. Meridian’s Lens reduces attack cooldown by 12% and increases movement speed by 4%. With the Spur, the party moves 12.32% faster. Relics last for the run and stack with gear. You can return for uncollected diamonds, but each duel pays once.
 
 ## Controls
 

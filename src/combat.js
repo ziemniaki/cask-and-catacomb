@@ -1,15 +1,16 @@
-import { updateVesper, yieldDuel } from './belfry.js?v=1';
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=6';
+import { updateMeridian } from './orrery.js?v=1';
+import { updateVesper, yieldDuel } from './belfry.js?v=2';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=7';
 import { pickInvaderProfile } from './invaders.js?v=9';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=12';
-import { recordAchievementEvent } from './achievements.js?v=38';
+import { recordAchievementEvent } from './achievements.js?v=39';
 import { SFX } from './audio.js?v=34';
 import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=39';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=99';
+} from './world.js?v=100';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -91,7 +92,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
       return;
     }
-    if(floor.belfry) return;
+    if(floor.towerLevel) return;
     const previous = floor.initialFoes;
     if (updateFloorClearance(floor)) {
       SFX.unlock();
@@ -317,10 +318,12 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function enemySlain(enemy, cause = 'other', weaponId = null, p = game.player) {
     const f = game.curFloor;
-    if(enemy.vesper) {
-      yieldDuel(game);
+    if(enemy.duelist) {
+      yieldDuel(game,enemy);
+      recordAchievementEvent(game,enemy.meridian?'meridianWon':'vesperWon');
       particles(enemy.x,enemy.y,'#ffd77c',16,78);
-      toast(game.player.godforsaken?'鐘の拍車 · VESPER’S SPUR':'VESPER’S SPUR','“Carry the rhythm below.” +8% movement, −15% dash cooldown for this run.');
+      if(enemy.meridian) toast(game.player.godforsaken?'星の鏡 · MERIDIAN’S LENS':'MERIDIAN’S LENS','“Take a little daylight.” +4% movement, −12% attack cooldown for this run.');
+      else toast(game.player.godforsaken?'鐘の拍車 · VESPER’S SPUR':'VESPER’S SPUR','“Carry the rhythm below.” +8% movement, −15% dash cooldown for this run.');
       refreshHud();
       return;
     }
@@ -472,7 +475,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     scaleEnemy(enemy,game.coop);
     if (enemy.hp <= 0) return false;
     if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause=opts.fromTrap?'trap':'sunDart';weaponId=null;}
-    if(enemy.vesper) {
+    if(enemy.duelist) {
       if(enemy.state==='salute') return false;
       if(!isDot) amount*=enemy.state==='open' ? 1.5 : .55;
     }
@@ -1259,6 +1262,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (p.buff?.id === 'luck') chance += 0.12;
     p.weaponUses ??= {};
     p.weaponUses[w.id] = (p.weaponUses[w.id] || 0) + 1;
+    if(game.trainingRelics?.length) for(const relic of game.trainingRelics) speed*=relic.attack??1;
     p.atkCd = w.cooldown * speed * (game.party?.attack==='rapid' ? .60 : 1);
     p.swingAnim = 0.16;
 
@@ -2388,8 +2392,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         }
       }
       if (e.freezeT > 0 || landingProtected) continue;
-      if(e.vesper) {
-        updateVesper(game,e,dt,damagePlayer);
+      if(e.duelist) {
+        if(e.meridian) updateMeridian(game,e,dt,damagePlayer);
+        else updateVesper(game,e,dt,damagePlayer);
         if(game.mode!=='play') return;
         continue;
       }

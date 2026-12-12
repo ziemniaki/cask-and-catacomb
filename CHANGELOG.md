@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Moved the Tavern steps to the east wall. Residents and cats block movement while remaining approachable.
+- Added Sister Meridian’s Starless Orrery on +2, the Lens relic, and distinct achievements and diamond drops for both tower duels.
+
 - Added the Last Belfry on +1 above the Tavern. Ring the bell for an optional duel against Dame Vesper and earn a shared movement and dash relic.
 
 - Godforsaken starts with the Legendary katana’s dash and slash. Each level improves melee stats. Moon waves follow every third swing, then every other swing from Lv.14. From Lv.18, three landed swings trigger a storm that grows from four blades to twelve by Lv.30.

@@ -506,6 +506,8 @@ export const ACHIEVEMENTS = [
   {id:'tab_settled',title:'Cold Revenge, Warm Ale',tier:'odd',pts:300,desc:'Returned to your own chalk outline and drank off the Unpaid Tab.'},
   { id: 'card_counter', title: 'Card Counter', tier: 'odd', pts: 350, desc: 'Dodged three hits in a row with the Clover Bow without getting scratched.' },
   { id: 'house_always_wins', title: 'House Always Wins', tier: 'odd', pts: 500, desc: 'Cleared Floor -10 in Nightmare mode wearing the Clover Bow.' },
+  { id:'vesper_won', title:'For Whom the Bell Tolls', tier:'silver', pts:400, desc:'Won the duel against Dame Vesper in the Last Belfry.' },
+  { id:'meridian_won', title:'Written in the Stars', tier:'gold', pts:700, desc:'Defeated Sister Meridian in the Starless Orrery.' },
   { id: 'invader_slain', title: 'Go Back To Your Own Basement', tier: 'odd', pts: 600, desc: 'Banished a Dark Spirit and pocketed their lunch money.' },
   { id: 'soul_eater', title: 'Identity Theft', tier: 'odd', pts: 400, desc: "Absorbed another adventurer's soul. Tastes like stale ale." },
   { id: 'cud_spitter', title: 'Chew Your Food', tier: 'odd', pts: 300, desc: "Spat a wall-phasing wad of stolen bullets into someone's face." },
@@ -579,6 +581,8 @@ export function recordAchievementEvent(game, event, data = {}) {
       if((e.isFloorBoss||e.isGravelord||e.type==='lich'||e.sovereignGuard)&&p.hp===1)unlock('one_hp_feat');
       break;
     }
+    case 'vesperWon':unlock('vesper_won');break;
+    case 'meridianWon':unlock('meridian_won');break;
     case 'meadowCleared':unlock('meadow_cracker');if(p.hasSunlitDew&&p.hasVaultRelic)unlock('dual_relics');break;
     case 'vaultCleared':unlock('vault_raider');if(p.hasSunlitDew&&p.hasVaultRelic)unlock('dual_relics');break;
     case 'unicornSkewer':unlock('unicorn_skewer');break;

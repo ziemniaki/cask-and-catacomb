@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gameFixture} from './game-fixture.mjs';
-import {setCoopEnabled} from '../src/coop.js?v=6';
-import {setPartyEnabled} from '../src/party.js?v=5';
+import {setCoopEnabled} from '../src/coop.js?v=7';
+import {setPartyEnabled} from '../src/party.js?v=6';
 import {bindBlade} from '../src/godforsaken.js?v=3';
 import {dashCooldown} from '../src/content.js?v=39';
-import {collidesWorld} from '../src/world.js?v=99';
+import {collidesWorld} from '../src/world.js?v=100';
 
 function use(h,point,type) {
   const g=h.game;
@@ -70,7 +70,8 @@ for(const options of [{},{coop:true},{vow:true,ultra:true},{coop:true,party:true
     h.combat.damageEnemy(e,999);
     h.combat.damageEnemy(e,999);
     assert.equal(f.stage,'won');
-    assert.equal(f.pickups.length,0);
+    assert.deepEqual(f.pickups.map(i=>i.kind),['diamond']);
+    assert.ok(g.achievements.unlockedIds.has('vesper_won'));
     assert.equal(g.trainingRelics.length,1);
     assert.equal(g.maxDepth,0);
     assert.equal(g.kills,0);
@@ -186,4 +187,127 @@ test('the starting sword can win by reading cues and stepping back in, then the 
   h.input.movement=()=>({x:1,y:0});
   h.updatePlayer(1/60);
   assert.equal(p.vx,base*1.08);
+});
+
+test('side stairs stay accessible and every tavern resident blocks travel without blocking dialogue',async()=>{
+  const {moveWithCollision,T}=await import('../src/world.js?v=100');
+  const h=await gameFixture();h.startNewRun();
+  const g=h.game,f=g.curFloor,p=g.player;
+  assert.equal(f.grid[4][8],T.FLOOR);
+  assert.equal(f.grid[7][15],T.UP);
+  for(const name of ['master','merchant','scholar','shady','barkeep',...f.cats]){
+    const npc=f[name]||name;
+    const type=typeof name==='string'?name:'cat';
+    const side=type==='barkeep';
+    Object.assign(p,{x:npc.x+(side?28:0),y:npc.y+(side?0:28)});
+    assert.equal(moveWithCollision(f,p,side?-65:0,side?0:-65,6.2,true),true);
+    assert.ok(Math.hypot(p.x-npc.x,p.y-npc.y)>=11);
+    assert.equal(h.findInteraction()?.type,type);
+  }
+  setCoopEnabled(g,true);
+  for(const player of [g.player,g.player2]){
+    Object.assign(player,{x:f.scholar.x,y:f.scholar.y+32,dashCd:0});
+    h.combat.dash({x:0,y:-1},player);
+    h.updatePlayer(.17,player);
+    assert.ok(player.y>=f.scholar.y+14);
+  }
+  use(h,f.stairsUpPos,'up');
+  assert.equal(g.curFloor.depth,-1);
+});
+
+async function upstairs(options={}){
+  const h=await host(options),g=h.game,f=g.curFloor;
+  assert.equal(f.stairsUpPos,undefined);
+  h.enterFloor(-2,false);
+  assert.equal(g.curFloor,f);
+  use(h,f.bell,'bell');
+  const e=f.enemies[0];
+  e.state='open';
+  h.combat.damageEnemy(e,999);
+  h.renderer.draw(g);
+  assert.equal(f.stairsUpPos.y,60);
+  Object.assign(g.player,{x:e.x,y:e.y});
+  h.updatePickups(1/60);
+  assert.equal(g.coins,500);
+  use(h,f.stairsUpPos,'up');
+  assert.equal(g.curFloor.depth,-2);
+  assert.equal(h.elements.get('currentFloor').textContent,'+2');
+  h.renderer.draw(g);
+  return h;
+}
+
+for(const options of [{},{coop:true,party:true,vow:true,ultra:true,reducedMotion:true,width:940,height:580}]){
+  test('Orrery cycle, shared drops, stacked relics and return '+JSON.stringify(options),async()=>{
+    const h=await upstairs(options),g=h.game,f=g.curFloor,p=g.player;
+    use(h,f.stairsDownPos,'down');
+    assert.equal(g.curFloor.depth,-1);
+    use(h,g.curFloor.stairsUpPos,'up');
+    use(h,f.bell,'bell');
+    use(h,f.stairsDownPos,'down');
+    assert.equal(g.curFloor,f);
+    const e=f.enemies[0],seen=new Set();
+    assert.equal(e.name,'Sister Meridian');
+    for(let i=0;i<720;i++){
+      p.invuln=1;
+      if(g.player2) g.player2.invuln=1;
+      h.update(1/60);
+      if(!seen.has(e.state)){
+        seen.add(e.state);
+        h.renderer.draw(g);
+      }
+    }
+    for(const state of ['transit','fall','axis','orbit','open']) assert.ok(seen.has(state),state);
+    assert.equal(f.enemies.length,1);
+    h.combat.damageEnemy(e,1000);
+    h.combat.damageEnemy(e,1000);
+    assert.equal(f.stage,'won');
+    assert.equal(g.trainingRelics.length,2);
+    assert.deepEqual(f.pickups.map(i=>i.val),[500,500]);
+    assert.ok(g.achievements.unlockedIds.has('meridian_won'));
+    assert.ok(g.achievements.unlockedIds.has('vesper_won'));
+    Object.assign(p,{x:e.x,y:e.y});
+    h.updatePickups(.016);
+    assert.equal(g.coins,1500);
+    use(h,f.stairsDownPos,'down');
+    use(h,g.curFloor.stairsDownPos,'down');
+    assert.equal(g.curFloor.depth,0);
+    use(h,g.curFloor.stairsDownPos,'down');
+    assert.equal(g.maxDepth,1);
+    if(!options.coop){
+      g.hitStop=0;p.atkCd=0;
+      h.combat.attack();
+      assert.equal(p.atkCd,.3*.88);
+      h.input.movement=()=>({x:1,y:0});h.updatePlayer(.016);
+      assert.equal(p.vx,108*1.08*1.04);
+    }
+    h.enterFloor(0,true);
+    use(h,g.curFloor.stairsUpPos,'up');
+    use(h,g.curFloor.stairsUpPos,'up');
+    assert.equal(g.curFloor.stage,'won');
+    assert.equal(g.curFloor.pickups.length,0);
+    assert.equal(g.trainingRelics.length,2);
+  });
+}
+
+test('Meridian locks both targets and the painted orbit and rays match hit detection',async()=>{
+  const {inChart}=await import('../src/orrery.js?v=1');
+  const h=await upstairs({coop:true}),g=h.game,f=g.curFloor;
+  use(h,f.bell,'bell');
+  const e=f.enemies[0],p=g.player,b=g.player2;
+  p.x=96;b.x=226;
+  for(let i=0;i<110;i++) h.combat.updateEnemies(1/60);
+  assert.equal(e.state,'fall');
+  assert.deepEqual(e.marks.map(m=>m.x).sort((a,b)=>a-b),[96,226]);
+  p.x=160;
+  assert.equal(inChart(e,p),false);
+  assert.equal(inChart(e,b),true);
+  p.invuln=b.invuln=0;
+  e.stateT=.001;
+  h.combat.updateEnemies(.016);
+  assert.equal(p.hp,12);assert.equal(b.hp,9);
+  Object.assign(e,{state:'axis',angle:Math.PI/4,x:180,y:168});
+  assert.equal(inChart(e,{x:220,y:208}),true);
+  assert.equal(inChart(e,{x:220,y:168}),false);
+  e.state='orbit';
+  for(const r of [0,51,52,80,113,114,139]) assert.equal(inChart(e,{x:180+r,y:168}),r<52||r>113);
 });

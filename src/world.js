@@ -59,7 +59,7 @@ export function createTavernFloor() {
   grid[boardY][boardX] = T.BOARD;
   grid[8][4] = grid[8][12] = T.PILLAR;
   grid[10][8] = T.DOWN;
-  grid[4][8] = T.UP;
+  grid[7][15] = T.UP;
 
   const floor = {
     depth: 0, w, h, grid, blightTiles: [], blightLookup: new Map(), treasureFountains: [],
@@ -92,10 +92,12 @@ export function createTavernFloor() {
     spawnUp: { x: 8.5 * TILE, y: 7.2 * TILE },
     spawnDown: { x: 8.5 * TILE, y: 9.6 * TILE },
     stairsDownPos: center(8, 10),
-    stairsUpPos: center(8,4), fromBelfry: center(8,5),
+    stairsUpPos: center(15,7), fromBelfry: center(13,7),
     stairsOpen: true,
     initialFoes: 0
   };
+  // Keep people separate from breakable props and sight checks for dialogue.
+  floor.residents=[floor.barkeep,floor.master,floor.merchant,floor.scholar,floor.shady,...floor.cats];
   floor.housePour.sprite = pick(HOUSE_POUR_SPRITES);
   return floor;
 }
@@ -609,7 +611,18 @@ export function updateFloorClearance(floor) {
 }
 
 export const PROP_HALF = 7;
-export function collidesProps(floor, x, y, radius, prevX = null, prevY = null) {
+export function collidesProps(floor, x, y, radius, prevX = null, prevY = null, mover = null) {
+  if(floor?.residents) {
+    for(const npc of floor.residents) {
+      if(npc===mover) continue;
+      const r=radius+(npc.petCd===undefined?8:5);
+      if(Math.abs(x-npc.x)>=r || Math.abs(y-npc.y)>=r) continue;
+      // Let an already overlapping body move out, e.g. after a stair arrival.
+      if(prevX!==null && Math.abs(prevX-npc.x)<r && Math.abs(prevY-npc.y)<r &&
+          (x-npc.x)**2+(y-npc.y)**2 >= (prevX-npc.x)**2+(prevY-npc.y)**2) continue;
+      return true;
+    }
+  }
   const props = floor?.props;
   if (!props) return false;
   const reach = PROP_HALF + radius;
@@ -629,10 +642,10 @@ export function moveWithCollision(floor, entity, dx, dy, radius, blockProps = fa
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 4));
   for (let i = 0; i < steps; i++) {
     const x = entity.x + dx / steps;
-    if (dx && (collidesWorld(floor, x, entity.y, radius) || (blockProps && collidesProps(floor, x, entity.y, radius, entity.x, entity.y)))) hitWall = true;
+    if (dx && (collidesWorld(floor, x, entity.y, radius) || (blockProps && collidesProps(floor, x, entity.y, radius, entity.x, entity.y, entity)))) hitWall = true;
     else entity.x = x;
     const y = entity.y + dy / steps;
-    if (dy && (collidesWorld(floor, entity.x, y, radius) || (blockProps && collidesProps(floor, entity.x, y, radius, entity.x, entity.y)))) hitWall = true;
+    if (dy && (collidesWorld(floor, entity.x, y, radius) || (blockProps && collidesProps(floor, entity.x, y, radius, entity.x, entity.y, entity)))) hitWall = true;
     else entity.y = y;
   }
   return hitWall;
