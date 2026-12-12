@@ -1,4 +1,4 @@
-import { WEAPONS, HEADGEAR, SHOES } from './content.js?v=38';
+import { WEAPONS, HEADGEAR, SHOES } from './content.js?v=39';
 import { fetchRunPage } from './lootlocker.js?v=40';
 import { lootLocker } from './lootlocker-config.js';
 import { compareRuns, validRun } from './ranking.js?v=40';

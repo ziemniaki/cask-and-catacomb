@@ -1,52 +1,46 @@
-// Each form adds to the one before it. The final form restores the original
-// Godforsaken attack, including the close sweep and every-third-cut storm.
-const training = [
-  ['燕', 'Swallow · Faster flight', {speed:340}],
-  ['一寸', 'One Inch · +0.5 damage', {dmg:5}],
-  ['遠山', 'Distant Peaks · Longer reach', {range:184}],
-  ['居合', 'Quick Draw · Shorter recovery', {cooldown:.31}],
-  ['針穴', 'Needle Eye · +5% critical chance', {crit:.20}],
-  ['貫通', 'Thread the Needle · Pierce a second foe', {pierce:2}],
-  ['白刃', 'Naked Steel · +0.5 damage', {dmg:5.5}],
-  ['流星', 'Meteor · Faster flight', {speed:390}],
-  ['霞', 'Mist · Longer reach', {range:210}],
-  ['抜刀', 'Unsheathed · Shorter recovery', {cooldown:.28}],
-  ['断鉄', 'Iron Cutter · +1 damage', {dmg:6.5}],
-  ['鷹の目', 'Hawk Eye · +5% critical chance', {crit:.25}],
-  ['雷光', 'Lightning · Faster flight', {speed:440}],
-  ['鎧砕き', 'Armor Splitter · Break knight guards', {breaksShield:true}],
-  ['鋭牙', 'Sharp Fang · +1 damage', {dmg:7.5}],
-  ['千里', 'Far Horizon · Longer reach', {range:240}],
-  ['残心', 'Steady Mind · Shorter recovery', {cooldown:.25}],
-  ['一文字', 'Straight Line · Pierce a third foe', {pierce:3}],
-  ['紅月', 'Red Moon · +1 damage', {dmg:8.5}],
-  ['疾風', 'Gale · Faster flight', {speed:490}],
-  ['天眼', 'Heavenly Eye · +10% critical chance', {crit:.35}],
-  ['神速', 'Divine Speed · Shorter recovery', {cooldown:.21}],
-  ['月蝕', 'Eclipse · +1.5 damage', {dmg:10}],
-  ['百花繚乱', 'Ten Thousand Blossoms · Triple waves, full sweep and a storm every third cut']
+// Each form names one highlight. Core melee stats grow on every upgrade.
+export const FORMS = [
+  ['燕', 'Swallow · Faster cuts'],
+  ['一寸', 'One Inch · Deeper cuts'],
+  ['遠山', 'Distant Peaks · Longer reach'],
+  ['居合', 'Quick Draw · Shorter recovery'],
+  ['針穴', 'Needle Eye · More critical hits'],
+  ['貫通', 'Thread the Needle · Waves pierce two foes'],
+  ['白刃', 'Naked Steel · Stronger knockback'],
+  ['流星', 'Meteor · Waves every other cut'],
+  ['霞', 'Mist · Wider sweep'],
+  ['抜刀', 'Unsheathed · Twin waves'],
+  ['断鉄', 'Iron Cutter · Deeper cuts'],
+  ['花吹雪', 'Petal Storm · Every third landed cut'],
+  ['雷光', 'Lightning · Faster cuts'],
+  ['鎧砕き', 'Armor Splitter · Break knight guards'],
+  ['鋭牙', 'Sharp Fang · Burning steel'],
+  ['千里', 'Far Horizon · Triple waves'],
+  ['残心', 'Steady Mind · Shorter recovery'],
+  ['一文字', 'Straight Line · Waves pierce three foes'],
+  ['紅月', 'Red Moon · Frost waves'],
+  ['疾風', 'Gale · Faster footwork'],
+  ['天眼', 'Heavenly Eye · Ricocheting waves'],
+  ['神速', 'Divine Speed · Faster cuts'],
+  ['月蝕', 'Eclipse · Eleven-blade storm'],
+  ['百花繚乱', 'Ten Thousand Blossoms · Full circle, twelve blades']
 ];
-export const FORMS=training.map(([name,text])=>[name,text]);
 export const KATANA_CAP=6+FORMS.length;
 
-// Build the progression once, outside continuous-fire and HUD updates.
-const stages=[{
-  type:'ranged', projectile:'moonBlade', sound:'katana', speed:290, range:154,
-  pierce:1, bounces:0, dmg:4.5, crit:.15, cooldown:.35, dashStep:0, arc:0
-}];
-for (const [, ,upgrade] of training.slice(0,-1)) stages.push({...stages.at(-1),...upgrade});
-
+// Start from the regular Legendary katana, including its dash step and parry.
 export function awakenBlade(w) {
-  w.name='妖刀・神無月';
-  if(w.level<KATANA_CAP) {
-    Object.assign(w,stages[Math.max(0,w.level-6)]);
-    w.color='#ff91b6';
-    return;
-  }
+  const level=w.level;
+  const t=Math.max(0,level-6)/(KATANA_CAP-6);
   Object.assign(w,{
-    color:'#ffe784', dmg:19.5, range:76, arc:Math.PI*2, moonWaves:3,
-    breaksShield:true, knock:190, cooldown:w.cooldown*.76, moveBonus:1.30,
-    burn:1.8, frostWaves:true, crit:1, blossomStorm:true
+    name:'妖刀・神無月', color:level>=25?'#ffe784':'#ff91b6',
+    dmg:w.dmg+15*t, range:w.range+38*t, arc:w.arc+(2*Math.PI-w.arc)*t,
+    cooldown:w.cooldown*(1-.24*t), moveBonus:w.moveBonus+.16*t,
+    knock:w.knock+95*t, crit:w.crit+(1-w.crit)*t,
+    breaksShield:level>=20, burn:level>=21 ? (level-20)*.18 : 0,
+    moonWaves:level>=22?3:level>=16?2:1, waveInterval:level>=14?2:3,
+    wavePierce:level>=24?3:level>=12?2:1, wavePower:.30+.15*t,
+    frostWaves:level>=25, waveBounce:level>=27,
+    stormBlades:level<18?0:4+Math.floor((level-18)*2/3)
   });
 }
 
@@ -62,7 +56,7 @@ export function bindBlade(game) {
     if (!body) continue;
     body.activeSlot=0;
     body.heat=body.instability=body.ghostCud=body.reloadTimer=body.atkCd=0;
-    body.blossomCuts=0;
+    body.blossomCuts=body.waveCuts=0;
   }
   const f=game.curFloor;
   for(const item of f.pickups) if(item.kind==='weapon') {

@@ -3,7 +3,7 @@ import { defaultKeys, menuKey } from './preferences.js?v=87';
 import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=40';
 import { lootLocker } from './lootlocker-config.js';
 import { fetchRunPage, submitRun } from './lootlocker.js?v=40';
-import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=38';
+import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=39';
 import { gearIcon, spriteIcon } from './item-icons.js?v=93';
 import { compactGold, pick } from './util.js?v=27';
 

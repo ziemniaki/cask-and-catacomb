@@ -1,9 +1,8 @@
 import { createMangaOverlay, paintScreen, paintMat, paintTorii } from './manga.js?v=1';
-import { KATANA_CAP } from './godforsaken.js?v=2';
 import { NEON } from './party.js?v=4';
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
 import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=12';
-import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=38';
+import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=39';
 import { SPRITES } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
 import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=98';
@@ -1121,15 +1120,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       }
     }
     if (p.godforsaken && !p.downed) {
-      if (p.itemLevels.katana<KATANA_CAP) {
-        ctx.save();
-        ctx.translate(playerX,playerY);
-        ctx.rotate(Math.atan2(p.fy,p.fx));
-        rect('#231320',14,-1.5,10,3);
-        rect('#ffb6ca',15,-.5,8,1);
-        rect('#fff8d8',24,-1,2,2);
-        ctx.restore();
-      } else if (!reducedMotion.matches && time-p.stormAt<.15) {
+      if (!reducedMotion.matches && time-p.stormAt<.15) {
         const d=(time-p.stormAt)/.15;
         ctx.save();
         ctx.translate(playerX,playerY);

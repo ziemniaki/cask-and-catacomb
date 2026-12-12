@@ -1,10 +1,10 @@
 import { formatKeyCode } from './controls.js?v=2';
 import { SPRITES } from './sprites.js?v=36';
 import { spriteIcon, setSpriteImage } from './item-icons.js?v=93';
-import { attackBlocked, dashRestricted } from './combat.js?v=107';
+import { attackBlocked, dashRestricted } from './combat.js?v=108';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
-} from './content.js?v=38';
+} from './content.js?v=39';
 import { clamp, compactGold } from './util.js?v=27';
 
 const lampItem = {name: 'Lamp', sprite: 'item_lamp'};

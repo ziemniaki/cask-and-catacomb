@@ -1,5 +1,5 @@
 import { runFate } from '../src/fate.js?v=87';
-import { ENEMY_TYPES } from '../src/content.js?v=38';
+import { ENEMY_TYPES } from '../src/content.js?v=39';
 import { compareRuns, runScore, validRun } from '../src/ranking.js?v=40';
 import test from 'node:test';
 import assert from 'node:assert/strict';

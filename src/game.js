@@ -1,4 +1,4 @@
-import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=2';
+import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=3';
 import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=4';
 import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=5';
 export * from './coop.js?v=5';
@@ -8,19 +8,19 @@ import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=9';
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=38';
 import { createAchievementUI } from './ui.js?v=42';
-import { bindHud } from './hud.js?v=114';
+import { bindHud } from './hud.js?v=115';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
 import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=115';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=107';
+import { createCombat } from './combat.js?v=108';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=38';
+} from './content.js?v=39';
 import { bindInputs } from './input.js?v=90';
-import { createRenderer } from './render.js?v=108';
+import { createRenderer } from './render.js?v=109';
 import { buildAllSprites } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
@@ -1086,7 +1086,7 @@ function interact(p = game.player) {
     showRunHighScore();
   } else if (interaction.type==='master') {
     SFX.portalWarp();
-    toast('禅師 · GODFORSAKEN MODE','刀一本で、修羅の道を歩む覚悟はあるか？\nTrade all weapons for one Legendary katana? Aim with movement. The storm awakens at Lv.30. This vow lasts the whole run.');
+    toast('禅師 · GODFORSAKEN MODE','刀一本で、修羅の道を歩む覚悟はあるか？\nTrade all weapons for one Legendary katana? Dash and slash. Land three cuts for a storm from Lv.18. This vow lasts the whole run.');
     ui.shadyYes.textContent='はい · Yes';
     ui.shadyNo.textContent='いいえ · No';
     game.shadyOffer='master';
@@ -1733,7 +1733,7 @@ function answerShady(accept) {
     game.nextInteraction=game.time+.3;
     SFX.katana();
     spawnParticles(game.player.x,game.player.y,'#ffb2cd',24,105);
-    toast('神に見放されし者 · GODFORSAKEN','一刀入魂。妖刀「神無月」 Lv.6\nFace your target. Descend or collect blades to reach Lv.30.');
+    toast('神に見放されし者 · GODFORSAKEN','一刀入魂。妖刀「神無月」 Lv.6\nEvery third cut fires a wave. Descend or collect blades to reach Lv.30.');
     refreshHud();
     updatePrompt();
     return;

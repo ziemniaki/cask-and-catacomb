@@ -1,4 +1,4 @@
-import { WEAPONS } from './content.js?v=38';
+import { WEAPONS } from './content.js?v=39';
 
 export const ACHIEVEMENTS = [
   {

@@ -3,7 +3,7 @@ import { pickInvaderProfile } from './invaders.js?v=9';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=12';
 import { recordAchievementEvent } from './achievements.js?v=38';
 import { SFX } from './audio.js?v=34';
-import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=38';
+import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=39';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
@@ -583,7 +583,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function aimAngle(range, allowProjectiles = false, phasing = false, precise = false) {
+  function aimAngle(range, allowProjectiles = false, phasing = false) {
     const p = attacker || game.player;
     const f = game.curFloor;
     const facing = Math.atan2(p.fy, p.fx);
@@ -595,15 +595,13 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (distance > range || (!phasing && !hasLineOfSight(f, p.x, p.y, e.x, e.y))) continue;
       const direction = angleTo(p, e);
       const error = Math.abs(angleDiff(direction, facing));
-      // A small correction for eight-way keys. Never turn around to shoot.
-      if (precise && error > Math.PI / 15) continue;
-      const score = distance + error * (precise ? 900 : 34);
+      const score = distance + error * 34;
       if (score < bestScore) {
         bestScore = score;
         angle = direction;
       }
     }
-    if (precise || bestScore !== Infinity) return angle;
+    if (bestScore !== Infinity) return angle;
     if (allowProjectiles) {
       let bestShot = null;
       let bestShotDist = phasing ? range : 66;
@@ -621,28 +619,37 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     return prop ? angleTo(p, prop) : facing;
   }
 
+  function releaseMoonWaves(p,w,angle,multiplier,landed) {
+    // Count swings once, regardless of how many enemies the arc catches.
+    p.waveCuts=(p.waveCuts||0)+1;
+    if (landed && w.stormBlades) p.blossomCuts=(p.blossomCuts||0)+1;
+    const storm=landed && w.stormBlades && p.blossomCuts>=3;
+    if (!storm && p.waveCuts<w.waveInterval) return;
+    p.waveCuts=0;
+    const count=storm?w.stormBlades:w.moonWaves;
+    for(let i=0;i<count;i++) {
+      const offset=storm ? i*2*Math.PI/count : count===2 ? i*(p.waveSide ? .34 : -.34) : (i-(count-1)/2)*.34;
+      firePlayerShot(angle+offset,315,{
+        kind:'moonBlade', precision:count===1, breaksShield:w.breaksShield,
+        dmg:w.dmg*multiplier*w.wavePower, critical:false, pierce:w.wavePierce,
+        bounces:w.waveBounce?1:0, slow:w.frostWaves ? .8 : 0, color:w.color, life:.54
+      });
+    }
+    if(count===2) p.waveSide=!p.waveSide;
+    if(storm) {
+      p.blossomCuts=0;
+      p.stormAt=game.time;
+      particles(p.x,p.y,'#ffb2cd',count,100);
+      floatText(p.x,p.y-22,'百花繚乱','#ffe281');
+    }
+  }
+
   function meleeAttack(w, angle, critChance, multiplier, jackpot = false) {
     const p = attacker || game.player;
     const f = game.curFloor;
     SFX[w.sound || w.id]();
     if (w.dashStep && !p.grabbedBy) moveWithCollision(f, p, p.fx * w.dashStep, p.fy * w.dashStep, 6.2, true);
-    if (w.moonWaves) {
-      p.blossomCuts=(p.blossomCuts||0)+1;
-      const storm=w.blossomStorm && p.blossomCuts%3===0;
-      const count=storm?12:w.moonWaves;
-      for(let i=0;i<count;i++) {
-        const offset=storm ? i*Math.PI/6 : (i-(count-1)/2)*.34;
-        firePlayerShot(angle+offset,315,{
-          kind:'moonBlade', dmg:w.dmg*multiplier*.65, critical:false, pierce:3,
-          bounces:w.frostWaves?1:0, slow:w.frostWaves ? .8 : 0, color:w.color, life:.54
-        });
-      }
-      if(storm) {
-        p.stormAt=game.time;
-        particles(p.x,p.y,'#ffb2cd',12,100);
-        floatText(p.x,p.y-22,'百花繚乱','#ffe281');
-      }
-    }
+    let landed=false;
     if (w.heatPerSwing) p.heat = Math.min(100, p.heat + w.heatPerSwing);
     const slash = { ownerId:p.id||1, x: p.x, y: p.y, angle, arc: w.arc, range: w.range, color: w.color, weaponId: w.id, life: w.id === 'ghostraffe' ? 0.22 : 0.14, maxLife: w.id === 'ghostraffe' ? 0.22 : 0.14 };
     game.slashes?.push(slash);
@@ -730,6 +737,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         floatText(e.x, e.y - 18, p.godforsaken?'鎧砕き':'GUARD BROKEN', w.color);
       }
       const dealt = damageEnemy(e, w.dmg * multiplier * tipMult * fireWeakness, p.fx * w.knock * knockMult, p.fy * w.knock * knockMult, critical, w.burn);
+      if (dealt) landed=true;
       if (dealt && w.id==='mudmud') p.sahurCd=Math.max(0,(p.sahurCd||0)-.6);
       if (dealt && w.lifesteal && p.hp < p.maxHp) {
         p.hp = Math.min(p.maxHp, p.hp + w.lifesteal);
@@ -745,6 +753,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
     }
 
+    if (w.moonWaves) releaseMoonWaves(p,w,angle,multiplier,landed);
     if(w.snackPhase){
       const pickups=f.pickups;let first=null;
       if(pickups)for(let i=0;i<pickups.length;i++){
@@ -1238,8 +1247,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     p.swingAnim = 0.16;
 
     const aimRange = w.type === 'melee' ? Math.max(76, w.range + 28) : 220;
-    const precise = w.projectile === 'moonBlade';
-    const angle = aimAngle(precise ? w.range : aimRange, w.type === 'melee', !!w.phasing, precise);
+    const angle = aimAngle(aimRange, w.type === 'melee', !!w.phasing);
     if (game.party?.wild==='cats' || (game.party?.wild==='boing' && w.type==='melee')) partySpark(p,angle,0);
     if (game.party?.wild==='mirror') {
       const other=p===game.player ? game.player2 : game.player;
@@ -1249,11 +1257,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       partySpark(p,angle-.28,0);
       partySpark(p,angle+.28,1);
     }
-    // Keep the original aim axis so held fire cannot creep around a circle.
-    if (!precise) {
-      p.fx = Math.cos(angle);
-      p.fy = Math.sin(angle);
-    }
+    p.fx = Math.cos(angle);
+    p.fy = Math.sin(angle);
     if (w.mod==='violent' && !p.grabbedBy) {moveWithCollision(game.curFloor,p,-Math.cos(angle)*w.recoil*.06,-Math.sin(angle)*w.recoil*.06,6.2,true);game.shake=Math.max(game.shake||0,3);}
     if (w.vine) {
       launchGrassVine(w, chance, multiplier, jackpot);
@@ -1268,14 +1273,6 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const damage = w.dmg * multiplier * (jackpot ? 2 : critical ? 1.6 : 1);
     if (w.type === 'ranged') {
       SFX[w.sound]();
-      if (precise) {
-        firePlayerShot(angle,w.speed,{
-          kind:'moonBlade', precision:true, breaksShield:w.breaksShield,
-          dmg:damage, critical, pierce:w.pierce, bounces:0, color:w.color,
-          life:(w.range-10)/w.speed
-        });
-        return;
-      }
       const shots = w.shots || 1;
       for (let shot = 0; shot < shots; shot++) {
         const spread = (shot - (shots - 1) / 2) * (w.spread || 0);
