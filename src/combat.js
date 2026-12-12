@@ -1,14 +1,14 @@
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=3';
-import { pickInvaderProfile } from './invaders.js?v=7';
-import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=11';
-import { recordAchievementEvent } from './achievements.js?v=36';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=4';
+import { pickInvaderProfile } from './invaders.js?v=8';
+import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=12';
+import { recordAchievementEvent } from './achievements.js?v=37';
 import { SFX } from './audio.js?v=34';
-import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=36';
+import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=37';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=96';
+} from './world.js?v=97';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -94,7 +94,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (updateFloorClearance(floor)) {
       SFX.unlock();
       game.shake = 5;
-      toast('THE GRATE OPENS', 'Stairs to Floor -' + (floor.depth + 1) + ' are unlocked.');
+      toast(game.player.godforsaken?'門が開いた':'THE GRATE OPENS', 'Stairs to Floor -' + (floor.depth + 1) + ' are unlocked.');
     }
     if(floor.royalPortal?.active&&!floor.portalAnnounced) {
       recordAchievementEvent(game, 'sovereignClear');
@@ -348,7 +348,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       const pos=invaderLootSpot(f,enemy.x,enemy.y);
       if(enemy.isGoldRat){particles(pos.x,pos.y,'#ffd452',18,120);SFX.victory();sprayGold(pos.x,pos.y,Math.round((120+f.depth*35)*killGoldMult));
         spawnLootAt(f.pickups,pos.x,pos.y,f.depth,p,true,{prefixMult:2});floatText(pos.x,pos.y-18,'GOLD RAT!','#ffd452');recordAchievementEvent(game,'goldRatSlain');
-      }else{const wid=pickWeightedWeapon(f.depth);f.pickups.push({kind:'weapon',weaponId:wid,mod:rollWeaponMod(wid,0,100,0),x:pos.x,y:pos.y,bob:0});floatText(pos.x,pos.y-18,'TAINTED STEEL!','#c86bff');}
+      }else{const wid=p.godforsaken?'katana':pickWeightedWeapon(f.depth);f.pickups.push({kind:'weapon',weaponId:wid,mod:p.godforsaken?null:rollWeaponMod(wid,0,100,0),x:pos.x,y:pos.y,bob:0});floatText(pos.x,pos.y-18,'TAINTED STEEL!','#c86bff');}
       checkClearance();refreshHud();return;
     }
     if (enemy.isInvader) {
@@ -362,7 +362,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
           vx: rand(-90, 90), vy: rand(-90, 90), bob: rand(0, 6) });
       }
       const weaponSpot = invaderLootSpot(f, position.x - 10, position.y);
-      f.pickups.push({ kind: 'weapon', weaponId: enemy.weaponId, ...weaponSpot, bob: 0 });
+      f.pickups.push({ kind: 'weapon', weaponId: p.godforsaken?'katana':enemy.weaponId, ...weaponSpot, bob: 0 });
       if ((enemy.headgear || enemy.shoes) && Math.random() < 0.4) {
         const gearSpot = invaderLootSpot(f, position.x, position.y + 10);
         if (enemy.headgear && (!enemy.shoes || Math.random() < 0.5))
@@ -417,7 +417,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       const st = enemy.stolenItem;
       let returnedDirect = false;
       if (st.kind === 'weapon') {
-        if (!p.weapons[1]) { p.weapons[1] = st.id; returnedDirect = true; }
+        if (p.godforsaken) f.pickups.push({kind:'weapon',weaponId:'katana',x,y,bob:0});
+        else if (!p.weapons[1]) { p.weapons[1] = st.id; returnedDirect = true; }
         else f.pickups.push({ kind: 'weapon', weaponId: st.id, x, y, bob: 0 });
       } else if (st.kind === 'gear') {
         if (!p.headgear) { p.headgear = st.id; if (st.id === 'clover') for (const body of getLivingPlayers(game)) { rollGambleSafe(body); body.gambleStreak = 0; } syncMaxHp(p); returnedDirect = true; }
@@ -622,6 +623,22 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const f = game.curFloor;
     SFX[w.sound || w.id]();
     if (w.dashStep && !p.grabbedBy) moveWithCollision(f, p, p.fx * w.dashStep, p.fy * w.dashStep, 6.2, true);
+    if (w.moonWaves) {
+      p.blossomCuts=(p.blossomCuts||0)+1;
+      const storm=w.blossomStorm && p.blossomCuts%3===0;
+      const count=storm?12:w.moonWaves;
+      for(let i=0;i<count;i++) {
+        const offset=storm ? i*Math.PI/6 : (i-(count-1)/2)*.34;
+        firePlayerShot(angle+offset,315,{
+          kind:'moonBlade', dmg:w.dmg*multiplier*.65, critical:false, pierce:3,
+          bounces:w.frostWaves?1:0, slow:w.frostWaves ? .8 : 0, color:w.color, life:.54
+        });
+      }
+      if(storm) {
+        particles(p.x,p.y,'#ffb2cd',12,100);
+        floatText(p.x,p.y-22,'百花繚乱','#ffe281');
+      }
+    }
     if (w.heatPerSwing) p.heat = Math.min(100, p.heat + w.heatPerSwing);
     const slash = { ownerId:p.id||1, x: p.x, y: p.y, angle, arc: w.arc, range: w.range, color: w.color, weaponId: w.id, life: w.id === 'ghostraffe' ? 0.22 : 0.14, maxLife: w.id === 'ghostraffe' ? 0.22 : 0.14 };
     game.slashes?.push(slash);
@@ -676,7 +693,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (cutCount > 0) {
       SFX.parry();
       game.hitStop = Math.max(game.hitStop, 0.02);
-      floatText(lastCutX, lastCutY - 12, w.snackPhase ? 'GULPED SHOT!' : cutCount > 1 ? 'CUT x' + cutCount + '!' : 'CUT!', w.snackPhase ? '#9cf5b2' : '#fff0a8');
+      floatText(lastCutX, lastCutY - 12, p.godforsaken ? '斬！' : w.snackPhase ? 'GULPED SHOT!' : cutCount > 1 ? 'CUT x' + cutCount + '!' : 'CUT!', w.snackPhase ? '#9cf5b2' : '#fff0a8');
     } else if (cracked) {
       game.shake = Math.max(game.shake, 2.5);
     }
@@ -706,7 +723,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (w.breaksShield && e.shieldUp) {
         e.shieldUp = false;
         e.stateT = 2.3;
-        floatText(e.x, e.y - 18, 'GUARD BROKEN', w.color);
+        floatText(e.x, e.y - 18, p.godforsaken?'鎧砕き':'GUARD BROKEN', w.color);
       }
       const dealt = damageEnemy(e, w.dmg * multiplier * tipMult * fireWeakness, p.fx * w.knock * knockMult, p.fy * w.knock * knockMult, critical, w.burn);
       if (dealt && w.id==='mudmud') p.sahurCd=Math.max(0,(p.sahurCd||0)-.6);
@@ -1714,8 +1731,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     inv.dmg = d >= 7 ? 3 : d >= 3 ? 2 : 1;
     inv.spd = 78 + Math.min(28, d * 2.5) + (profile.shoes === 'rollers' ? 18 : profile.shoes === 'jordans' ? 10 : 0) + (profile.hat === 'hood' ? 8 : 0);
     Object.assign(inv, { isInvader: true, invaderName: profile.name, invaderRank: profile.rank || null,
-      name: 'Dark Spirit ' + profile.name, weaponId: profile.weapon, headgear: profile.hat, shoes: profile.shoes,
-      archetype: invaderArchetype(profile.weapon), walkAnim: 0, swingAnim: 0, dashCd: 2.2, dashT: 0, state: 'chase' });
+      name: 'Dark Spirit ' + profile.name, weaponId: p.godforsaken?'katana':profile.weapon, headgear: profile.hat, shoes: profile.shoes,
+      archetype: invaderArchetype(p.godforsaken?'katana':profile.weapon), walkAnim: 0, swingAnim: 0, dashCd: 2.2, dashT: 0, state: 'chase' });
     const spot = findEnemyPlacement(f, inv, p, trig) || nearestWalkablePoint(f, trig, enemyRadius(inv));
     if (!spot || overlapsSpawnBox(spot, p, enemyRadius(inv)) || collidesProps(f, spot.x, spot.y, enemyRadius(inv))) return;
     inv.x = spot.x; inv.y = spot.y;

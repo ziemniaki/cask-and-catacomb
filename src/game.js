@@ -1,30 +1,31 @@
-import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=2';
-import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=3';
-export * from './coop.js?v=3';
+import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=1';
+import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=3';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=4';
+export * from './coop.js?v=4';
 import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=2';
-import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=92';
+import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=93';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=7';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=36';
-import { createAchievementUI } from './ui.js?v=40';
-import { bindHud } from './hud.js?v=112';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=8';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=37';
+import { createAchievementUI } from './ui.js?v=41';
+import { bindHud } from './hud.js?v=113';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=113';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=114';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=105';
+import { createCombat } from './combat.js?v=106';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=36';
+} from './content.js?v=37';
 import { bindInputs } from './input.js?v=90';
-import { createRenderer } from './render.js?v=106';
-import { buildAllSprites } from './sprites.js?v=35';
+import { createRenderer } from './render.js?v=107';
+import { buildAllSprites } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   generateVaultPocketFloor, setPocketGate, generateMeadowPocketFloor, createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=96';
+} from './world.js?v=97';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -149,7 +150,7 @@ function syncPauseUi() {
   const active = game.mode === 'play';
   const shrine = active && game.paused && Boolean(game.pendingShrine);
   const shady = active && game.paused && game.shadyOffer;
-  if (ui['pause-title']) ui['pause-title'].textContent = shrine ? 'GRAVELORD ASYLUM' : 'PAUSED';
+  if (ui['pause-title']) ui['pause-title'].textContent = shrine ? 'GRAVELORD ASYLUM' : game.player?.godforsaken ? '一時停止 · PAUSED' : 'PAUSED';
   ui.pocketRetreat?.classList.toggle('hidden', !active || !game.paused || shrine || shady || !game.returnFloor);
   ui.pauseSettings?.classList.toggle('hidden', shrine);
   ui.pauseHighScore?.classList.toggle('hidden', shrine);
@@ -258,7 +259,7 @@ const TREASURE_BOUNTY = 5000;
 
 function createPlayer() {
   return {
-    id:1, downed:false, reviveT:0, hasVaultRelic: false, vaultAegisCharges: 0, hasSunlitDew: false, sunlitDewCharges: 0, weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
+    godforsaken:false, id:1, downed:false, reviveT:0, hasVaultRelic: false, vaultAegisCharges: 0, hasSunlitDew: false, sunlitDewCharges: 0, weaponMods: {}, pourId: null, hangoverShield: false, barrelRotCharges: 0, grudgeTimer: 0, grudgeEmberT: 0, gambleSafe: false, gambleStreak: 0, gambleCritTimer: 0, ghostCud: 0, ghostGulps: 0, sahurCd: 0, sahurCdDuration: 0, rollerGrace: 0, rollerBoostT: 0, rollerBounceCdX: 0, rollerBounceCdY: 0, dashHits: new Set(), dashKills: 0,
     x: 0, y: 0, vx: 0, vy: 0, fx: 1, fy: 0,
     hp: preferences.ultra ? 1 : BASE_HP, maxHp: preferences.ultra ? 1 : BASE_HP, ultra: preferences.ultra,
     weaponUses: {}, hatWear: {}, shoeWear: {},
@@ -327,6 +328,12 @@ function toast(title, desc, kind = 'message') {
 }
 
 function announceLocation(title, desc) {
+  if (game.player?.godforsaken) {
+    const depth=game.curFloor.depth;
+    title=depth ? '地下'+depth+'階 · '+title : '酒場 · '+title;
+    if (depth && !game.curFloor.stairsOpen && !game.escapeMode && depth<FINAL_DEPTH)
+      desc='番人を倒せ。残り'+game.curFloor.initialFoes+'体。';
+  }
   toast(title, desc, 'location');
   // Replay the entrance even when a player takes two stairways in quick succession.
   const heading = ui.toastTitle;
@@ -431,6 +438,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   p.grabbedBy = null;
   p.glitchTimer = 0;
   p.poisonGroundT = 0;
+  const firstDescent=depth>game.maxDepth;
   game.maxDepth = Math.max(game.maxDepth, depth);
   game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab, meadowTargetFloor:game.meadowTargetFloor, vaultTargetFloor:game.vaultTargetFloor});
   const f = game.curFloor = game.floors[depth];
@@ -503,6 +511,11 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   } else {
     announceLocation('FLOOR -' + depth, 'Clear ' + f.initialFoes + ' defenders to unlock the stairs down.');
   }
+  if (p.godforsaken && firstDescent && itemLevel(p,'katana')<KATANA_CAP) {
+    const technique=advanceKatana(p);
+    ui.toastDesc.textContent+='\n'+technique;
+    game.toastTimer+=1.5;
+  }
   refreshHud();
   if(f.pickups.some(i=>i.kind==='unpaidTab'))floatText(p.x,p.y-22,'You died here last time.','#c9b0ba');
   updatePrompt();
@@ -514,9 +527,13 @@ const ATTACK_CONFIRM_HOLD_MS = 180;
 let lastResultAttack = 0;
 let resultPress = null;
 
+function tabMode(p) {
+  return (p.godforsaken?'godforsaken_':'')+(p.ultra?'ultra':'normal');
+}
+
 function finishRun(victory, killer, viaRoyalPortal = false) {
   if (game.mode !== 'play') return;
-  if(!victory&&game.curFloor.depth>=1&&game.curFloor.depth<=FINAL_DEPTH){const p=game.player,wid=p.weapons[p.activeSlot]||p.weapons[0]||'sword';saveUnpaidTab(p.ultra?'ultra':'normal',{depth:game.curFloor.depth,coins:game.coins,weaponId:wid,weaponMod:p.weaponMods?.[wid]||null,killer:runFate(false,killer)});}
+  if(!victory&&game.curFloor.depth>=1&&game.curFloor.depth<=FINAL_DEPTH){const p=game.player,wid=p.weapons[p.activeSlot]||p.weapons[0]||'sword';saveUnpaidTab(tabMode(p),{depth:game.curFloor.depth,coins:game.coins,weaponId:wid,weaponMod:p.weaponMods?.[wid]||null,killer:runFate(false,killer)});}
   game.mode = victory ? 'victory' : 'gameover';
   updateDungeonClock();
   game.paused = false;
@@ -535,7 +552,7 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   recordAchievementEvent(game, 'coinsChange');
   const p = game.player;
   lastEntry = {
-    coop: !!game.coopRun, party: !!game.partyRun,
+    godforsaken: !!p.godforsaken, coop: !!game.coopRun, party: !!game.partyRun,
     id: globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random(),
     name: playerName, mode: p.ultra ? 'ultra' : 'normal',
     depth: game.maxDepth,
@@ -559,11 +576,11 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   ui.touchControls.classList.add('hidden');
   ui.toastBanner.classList.remove('show');
   updatePrompt();
-  ui.endTitle.textContent = victory ? 'THE DEBT IS PAID' : 'YOU PERISHED';
+  ui.endTitle.textContent = p.godforsaken ? (victory?'生還 · VICTORY':'落命 · DEFEAT') : victory ? 'THE DEBT IS PAID' : 'YOU PERISHED';
   ui.endTitle.style.color = victory ? '#c6ad74' : '#b85d55';
   const location = game.curFloor.depth ? 'Floor −' + game.curFloor.depth : 'Tavern';
   const fields = runFields(entry, victory ? entry.fate : entry.fate + ' · ' + location);
-  ui.endMode.textContent = entry.mode === 'ultra' ? 'Ultra-nightmare' : 'Classic';
+  ui.endMode.textContent = (p.godforsaken?'Godforsaken · ':'')+(entry.mode === 'ultra' ? 'Ultra-nightmare' : 'Classic');
   ui.endSubtitle.replaceChildren(fields.fate);
   ui.endLoadout.replaceChildren(fields.gear);
   ui.endDepth.replaceChildren(fields.depth);
@@ -647,6 +664,10 @@ function pickupPrompt(pickup, player) {
   if (pickup.kind === 'lamp') return nextTier('BRASS LAMP', player.lampLevel);
   if (pickup.kind === 'crown') return nextTier('CROWN', player.crownLevel, 'Claim', CROWN_SALVAGE_GOLD);
   if (pickup.kind === 'weapon') {
+    if (player.godforsaken) {
+      const level=itemLevel(player,'katana');
+      return level<KATANA_CAP ? '鍛錬 · '+FORMS[level-6][0]+' Lv.'+(level+1) : '換金 +'+SALVAGE_GOLD+'g';
+    }
     const { id } = WEAPONS[pickup.weaponId];
     const name=weaponDisplayName(id,player.weaponMods?.[id]||pickup.mod);
     const level = itemLevel(player, id);
@@ -700,6 +721,7 @@ function findInteraction(p = game.player) {
     const icon = pickup.kind === 'reliquary' ? 'relic' : pickup.kind === 'scroll' ? 'scroll' : 'box';
     consider('pickup', pickup, 30, null, icon);
   }
+  if (!game.maxDepth && !p.godforsaken) consider('master',f.master,36,'禅師に話す · Speak to the Zen master','talk');
   consider('whiteboard', f.whiteboard, 29, 'High scores', 'scores');
   if (game.maxDepth === 0 && !p.ultra) consider('shady', f.shady, 32, 'Speak with Shady Fella in a Trench Coat', 'talk');
   if(f.housePour&&!f.housePour.drunk)consider('housePour',f.housePour,44,'Drink the House Pour','ui_pour');
@@ -738,6 +760,7 @@ function findInteraction(p = game.player) {
     }
   }
   if (best?.type === 'pickup') best.label = pickupPrompt(best.ref, p);
+  if (best && p.godforsaken) best.label=japanesePrompt(best);
   return best;
 }
 
@@ -806,6 +829,16 @@ function salvagePickup(name, description, gold = SALVAGE_GOLD) {
   toast(name, 'Already Legendary! Salvaged ' + description + ' for +' + gold + ' gold.');
 }
 
+function advanceKatana(p) {
+  const level=++p.itemLevels.katana;
+  const [name,effect]=FORMS[level-7];
+  recordAchievementEvent(game,'upgrade',{id:'katana'});
+  SFX.unlock();
+  spawnParticles(p.x,p.y,'#ffb2cd',18,105);
+  floatText(p.x,p.y-18,name+' · '+level,'#ffe584');
+  return name+' · '+effect;
+}
+
 function upgradeOwnedItem(p, id, def, f, index) {
   const cur = itemLevel(p, id);
   f.pickups.splice(index, 1);
@@ -832,6 +865,17 @@ function usePickup(pickup, p = game.player) {
   const index = f.pickups.indexOf(pickup);
   if (index < 0) return;
   if (pickup.kind === 'weapon') {
+    if (p.godforsaken) {
+      f.pickups.splice(index,1);
+      if (itemLevel(p,'katana')>=KATANA_CAP) salvagePickup('神無月','duplicate');
+      else {
+        const form=advanceKatana(p);
+        toast('開眼 · 神無月 Lv.'+p.itemLevels.katana,form);
+      }
+      refreshHud();
+      updatePrompt();
+      return;
+    }
     const w = {...WEAPONS[pickup.weaponId], name:weaponDisplayName(pickup.weaponId,pickup.mod)};
     p.weaponMods ||= {};
     if(WEAPON_MODS[pickup.mod]&&(!p.weapons.includes(w.id)||!p.weaponMods[w.id]))p.weaponMods[w.id]=pickup.mod;
@@ -951,12 +995,13 @@ function usePickup(pickup, p = game.player) {
 
 function spawnRelicUpgrade(f,p,point) {
   const upgrades=[];
-  for(const id of p.weapons)if(id&&itemLevel(p,id)<MAX_ITEM_LEVEL)upgrades.push({kind:'weapon',weaponId:id});
+  for(const id of p.weapons)if(id&&itemLevel(p,id)<(p.godforsaken?KATANA_CAP:MAX_ITEM_LEVEL))upgrades.push({kind:'weapon',weaponId:id});
   if(p.headgear&&itemLevel(p,p.headgear)<MAX_ITEM_LEVEL)upgrades.push({kind:'gear',gearId:p.headgear});
   if(p.shoes&&itemLevel(p,p.shoes)<MAX_ITEM_LEVEL)upgrades.push({kind:'shoes',shoeId:p.shoes});
   if(p.lampLevel<MAX_ITEM_LEVEL)upgrades.push({kind:'lamp'});
   const reward=upgrades.length?pick(upgrades):{kind:'weapon',weaponId:pick(Object.keys(WEAPONS).filter(id=>WEAPONS[id].lootTier==='rare'))};
-  if(!upgrades.length)reward.mod=rollWeaponMod(reward.weaponId,0,100,0);
+  if(p.godforsaken && reward.kind==='weapon') reward.weaponId='katana';
+  else if(!upgrades.length)reward.mod=rollWeaponMod(reward.weaponId,0,100,0);
   f.pickups.push({...reward,lucky:true,x:point.x-18,y:point.y+12,bob:0});
 }
 
@@ -998,14 +1043,19 @@ function interact(p = game.player) {
   if(interaction.type==='housePour'){
     const pour=pick(HOUSE_POURS);f.housePour.drunk=true;p.pourId=pour.id;p.weaponMods ||= {};
     SFX.pourSip();spawnParticles(p.x,p.y,'#e8a838',9,95);spawnParticles(p.x,p.y,'#d94848',5,70);
-    if(pour.id==='rotgut'){const wid=pick(Object.keys(WEAPONS).filter(id=>id!=='sword'&&(WEAPONS[id].minFloor||1)<=1));p.weapons[0]=wid;p.activeSlot=0;
+    const forge=p.godforsaken && (pour.id==='rotgut'||pour.id==='dead_measure');
+    if(forge){
+      if(itemLevel(p,'katana')<KATANA_CAP) toast('御神酒',advanceKatana(p));
+      else salvagePickup('神無月','offering');
+    } else if(pour.id==='rotgut'){const wid=pick(Object.keys(WEAPONS).filter(id=>id!=='sword'&&(WEAPONS[id].minFloor||1)<=1));p.weapons[0]=wid;p.activeSlot=0;
       if(Math.random()<.35)p.weaponMods[wid]=rollWeaponMod(wid,0,100,0);floatText(p.x,p.y-20,weaponDisplayName(wid,p.weaponMods[wid]),'#c86bff');}
     if(pour.id==='hair_dog')p.hangoverShield=true;
     if(pour.id==='worm'){const hat=Math.random()<.5;f.pickups.push(hat?{kind:'gear',gearId:pick(Object.keys(HEADGEAR)),x:p.x+14,y:p.y,bob:0}:{kind:'shoes',shoeId:pick(Object.keys(SHOES)),x:p.x+14,y:p.y,bob:0});}
     if(pour.id==='blood_debt')game.coins+=250;
     if(pour.id==='barrel_rot')p.barrelRotCharges=4;
-    if(pour.id==='dead_measure')p.weaponMods[p.weapons[0]]=pick(Object.keys(WEAPON_MODS));
-    toast('HOUSE POUR: '+pour.name,pour.line);recordAchievementEvent(game,'housePour');refreshHud();updatePrompt();
+    if(!forge && pour.id==='dead_measure')p.weaponMods[p.weapons[0]]=pick(Object.keys(WEAPON_MODS));
+    if(!forge) toast('HOUSE POUR: '+pour.name,pour.line);
+    recordAchievementEvent(game,'housePour');refreshHud();updatePrompt();
   } else if (interaction.type === 'down') {
     if (!interaction.available) {
       SFX.hit();
@@ -1032,7 +1082,16 @@ function interact(p = game.player) {
     setPaused(true);
   } else if (interaction.type === 'whiteboard') {
     showRunHighScore();
+  } else if (interaction.type==='master') {
+    SFX.portalWarp();
+    toast('禅師 · GODFORSAKEN MODE','刀一本で、修羅の道を歩む覚悟はあるか？\nTrade all weapons for one Legendary katana? Ten more forms await. This vow lasts the whole run.');
+    ui.shadyYes.textContent='はい · Yes';
+    ui.shadyNo.textContent='いいえ · No';
+    game.shadyOffer='master';
+    setPaused(true);
   } else if (interaction.type === 'shady') {
+    ui.shadyYes.textContent='Yes';
+    ui.shadyNo.textContent='No';
     SFX.pickup();
     toast('SHADY FELLA IN A TRENCH COAT', 'Do you want to have a really bad time out there?');
     game.shadyOffer = true;
@@ -1467,10 +1526,10 @@ function updatePickups(dt) {
     }
     if(item.kind==='unpaidTab'){
       if(d<18&&hasLineOfSight(f,p.x,p.y,item.x,item.y)){
-        f.pickups.splice(i,1);game.unpaidTab=null;clearUnpaidTab(p.ultra?'ultra':'normal');
+        f.pickups.splice(i,1);game.unpaidTab=null;clearUnpaidTab(tabMode(p));
         const reclaimed=Math.max(30,Math.min(400,Math.round((item.coins||0)*.25)));game.coins+=reclaimed;p.grudgeTimer=14;
         SFX.grudgeClaim();spawnParticles(p.x,p.y,'#d9223a',18,120);spawnParticles(p.x,p.y,'#ffd452',10,90);floatText(p.x,p.y-20,'TAB SETTLED! +'+reclaimed+'g','#ff5964');
-        const steel=Math.random()<.30;if(steel)f.pickups.push({kind:'weapon',weaponId:WEAPONS[item.weaponId]?item.weaponId:'sword',mod:item.weaponMod||null,x:p.x+10,y:p.y,bob:0});
+        const steel=Math.random()<.30;if(steel)f.pickups.push({kind:'weapon',weaponId:p.godforsaken?'katana':WEAPONS[item.weaponId]?item.weaponId:'sword',mod:p.godforsaken?null:item.weaponMod||null,x:p.x+10,y:p.y,bob:0});
         toast('UNPAID TAB SETTLED','+'+reclaimed+'g & 14s BLOOD GRUDGE (+2 Atk, +16% Spd).'+(steel?' Took back your steel.':''));recordAchievementEvent(game,'tabSettled');refreshHud();
       }continue;
     }
@@ -1662,10 +1721,22 @@ function useName(field) {
 
 function answerShady(accept) {
   if (!game.shadyOffer || !game.paused) return;
+  const vow=game.shadyOffer==='master';
   setPaused(false);
+  if (accept && vow) {
+    bindBlade(game);
+    game.unpaidTab=loadUnpaidTab(tabMode(game.player));
+    game.nextInteraction=game.time+.3;
+    SFX.katana();
+    spawnParticles(game.player.x,game.player.y,'#ffb2cd',24,105);
+    toast('神に見放されし者 · GODFORSAKEN','一刀入魂。妖刀「神無月」 Lv.6\nDescend or collect blades to learn ten more forms.');
+    refreshHud();
+    updatePrompt();
+    return;
+  }
   if (accept) {
     game.player.ultra = true;
-    game.unpaidTab=loadUnpaidTab('ultra');
+    game.unpaidTab=loadUnpaidTab(tabMode(game.player));
     syncMaxHp(game.player);
     game.curFloor.pickups = game.curFloor.pickups.filter(item => item.kind !== 'heart');
     refreshHud();

@@ -1,3 +1,4 @@
+import { KATANA_CAP, awakenBlade } from './godforsaken.js?v=1';
 export const VAULT_PORTAL_MIN_FLOOR = 2;
 export const VAULT_PORTAL_MAX_FLOOR = 3;
 export const VAULT_PORTAL_CHANCE = 0.85;
@@ -845,7 +846,7 @@ export function consumeSnailForShrine(game) {
 export function itemLevel(player, id) {
   if (!id) return 1;
   const lvl = player?.itemLevels?.[id] || 1;
-  return Math.max(1, Math.min(MAX_ITEM_LEVEL, lvl));
+  return Math.max(1, Math.min(player?.godforsaken && id==='katana' ? KATANA_CAP : MAX_ITEM_LEVEL, lvl));
 }
 
 export function getWeaponStats(player, weaponId) {
@@ -950,6 +951,7 @@ export function getWeaponStats(player, weaponId) {
   }
   w.mod = modId || null;
   w.name = weaponDisplayName(base.id, modId);
+  if (player?.godforsaken && w.id==='katana') awakenBlade(w);
   return w;
 }
 export function rollGrassHits(w, extraCrit = 0) {

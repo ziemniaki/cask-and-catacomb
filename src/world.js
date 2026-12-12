@@ -1,4 +1,4 @@
-import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=36';
+import { CROWN_VAULT_FLOORS, MAX_BONUS_DEPTH, BARKEEP_RUMORS, HOUSE_POUR_SPRITES, MAGIC_BONUSES, ENEMY_TYPES, HEADGEAR, MAX_ITEM_LEVEL, SHOES, WEAPONS, itemLevel, playerLuck, resonanceChance, pickWeightedWeapon, rollWeaponMod } from './content.js?v=37';
 import { TILE, FINAL_DEPTH, dist, pick, rand, randInt } from './util.js?v=26';
 
 export const T = { WALL: 0, FLOOR: 1, PILLAR: 2, BAR: 3, FIRE: 4, DOWN: 5, UP: 6, BOARD: 7 };
@@ -85,6 +85,7 @@ export function createTavernFloor() {
     merchant: { x: 13.5 * TILE, y: 4.5 * TILE, offer: rollVampireMerchantOffer(), sold: false },
     // Aim at the walkable edge so the solid board does not block interaction.
     whiteboard: { x: (boardX + 0.5) * TILE, y: (boardY + 1) * TILE + 1 },
+    master: center(1, 2),
     shady: center(11, 2),
     scholar: { x: 2.5 * TILE, y: 6.5 * TILE },
     spawnUp: { x: 8.5 * TILE, y: 7.2 * TILE },
@@ -478,12 +479,12 @@ export function spawnLootAt(pickups, x, y, depth, player = null, forceEquipment 
   const catRoll = Math.random();
   const position = { x, y, bob: 0 };
   let dropped;
-  if (catRoll < 0.56) dropped = { kind: 'weapon', weaponId: pickWeightedWeapon(depth, luck), ...position };
+  if (catRoll < 0.56) dropped = { kind: 'weapon', weaponId: player?.godforsaken ? 'katana' : pickWeightedWeapon(depth, luck), ...position };
   else if (catRoll < 0.73) dropped = { kind: 'gear', gearId: pick(Object.keys(HEADGEAR).filter(id => !HEADGEAR[id].bossOnly)), ...position };
   else if (catRoll < 0.90) dropped = { kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position };
   else if (!player || (player.lampLevel || 1) < MAX_ITEM_LEVEL) dropped = { kind: 'lamp', ...position };
   else dropped = { kind: 'shoes', shoeId: pick(Object.keys(SHOES)), ...position };
-  if(dropped.kind==='weapon')dropped.mod=rollWeaponMod(dropped.weaponId,luck,opts?.prefixMult||1);
+  if(!player?.godforsaken && dropped.kind==='weapon')dropped.mod=rollWeaponMod(dropped.weaponId,luck,opts?.prefixMult||1);
   pickups.push(dropped);
   return dropped;
 }

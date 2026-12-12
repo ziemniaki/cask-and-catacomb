@@ -1,10 +1,10 @@
-import { cacheInvaderRuns } from './invaders.js?v=7';
+import { cacheInvaderRuns } from './invaders.js?v=8';
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=38';
+import { compareRuns, MAX_BOARD_GOLD, MAX_BOARD_SECONDS, runScore, validRun } from './ranking.js?v=39';
 import { lootLocker } from './lootlocker-config.js';
-import { fetchRunPage, submitRun } from './lootlocker.js?v=38';
-import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=36';
-import { gearIcon, spriteIcon } from './item-icons.js?v=92';
+import { fetchRunPage, submitRun } from './lootlocker.js?v=39';
+import { HEADGEAR, SHOES, WEAPONS } from './content.js?v=37';
+import { gearIcon, spriteIcon } from './item-icons.js?v=93';
 import { compactGold, pick } from './util.js?v=27';
 
 const NAME_KEY = 'cask_catacomb_name_v1';
@@ -93,7 +93,7 @@ function upload(entry) {
 }
 
 export async function recordRun(run, stillViewing = () => true) {
-  const entry = lootLocker.gameKey && !run.coop ? {...run, pending: destination(run.mode)} : run;
+  const entry = lootLocker.gameKey && !run.coop && !run.godforsaken ? {...run, pending: destination(run.mode)} : run;
   saveRun(entry);
   let standings;
   if (entry.pending) {
@@ -106,7 +106,7 @@ export async function recordRun(run, stillViewing = () => true) {
       standings = publishedRuns(sources, run.mode);
     } catch { return null; }
   } else {
-    standings = localRuns().filter(other => other.mode === run.mode && !!other.coop===!!run.coop && !!other.party===!!run.party);
+    standings = localRuns().filter(other => other.mode === run.mode && !!other.coop===!!run.coop && !!other.party===!!run.party && !!other.godforsaken===!!run.godforsaken);
   }
   return 1 + standings.filter(other => compareRuns(other, run) < 0).length;
 }
@@ -175,7 +175,7 @@ function fitScoreColumns(rows) {
 function renderRow(run, rank, currentId) {
   const row = document.createElement('li');
   row.className = 'ledger-row' + (run.id === currentId ? ' latest-run' : '');
-  const player = textElement('strong', 'ledger-name', (run.party?'[2P] PARTY ':run.coop?'[2P] ':'')+run.name);
+  const player = textElement('strong', 'ledger-name', (run.godforsaken?'[侍] ':'')+(run.party?'[2P] PARTY ':run.coop?'[2P] ':'')+run.name);
   const boardFate = run.fate.replace(/ (?:on floor [−-]\d+|in the Tavern)\.$/, '');
   const { fate, gear, depth, duration, gold } = runFields(run, boardFate);
   // Reserve room for full values before measuring how many rows fit vertically.
@@ -289,7 +289,7 @@ export function bindLedger(bindings = () => defaultKeys) {
       if (state.ready) {
         state.message = 'Could not load this page · Try again';
       } else {
-        state.runs = localRuns().filter(run => !run.coop && run.mode === state.mode).sort(compareRuns);
+        state.runs = localRuns().filter(run => !run.coop && !run.godforsaken && run.mode === state.mode).sort(compareRuns);
         state.total = state.runs.length;
         state.next = null;
         state.message = state.runs.length ? 'Online scores unavailable · Showing local runs' : 'Online scores unavailable';
@@ -307,7 +307,7 @@ export function bindLedger(bindings = () => defaultKeys) {
     render();
     const modes = ['normal', 'ultra'];
     const results = await Promise.allSettled(modes.map(async mode => {
-      const own = runs.filter(run => !run.coop && run.mode === mode).sort(compareRuns);
+      const own = runs.filter(run => !run.coop && !run.godforsaken && run.mode === mode).sort(compareRuns);
       if (!own.length) return [];
       let standings = own;
       if (lootLocker.gameKey) {
@@ -330,8 +330,8 @@ export function bindLedger(bindings = () => defaultKeys) {
     if (boards.get('personal') !== state) return;
     const place = run => state.places.get(run.id) ?? Infinity;
     state.runs = results.flatMap((result, i) => result.status === 'fulfilled'
-      ? result.value : runs.filter(run => !run.coop && run.mode === modes[i]));
-    state.runs.push(...runs.filter(run => run.coop));
+      ? result.value : runs.filter(run => !run.coop && !run.godforsaken && run.mode === modes[i]));
+    state.runs.push(...runs.filter(run => run.coop || run.godforsaken));
     state.runs.sort((a, b) => place(a) - place(b)
       || a.mode.localeCompare(b.mode) || compareRuns(a, b) || a.id.localeCompare(b.id));
     state.message = results.some(result => result.status === 'rejected') ? 'Some board places are unavailable' : '';
@@ -372,7 +372,7 @@ export function bindLedger(bindings = () => defaultKeys) {
     board = state;
     if (mode !== 'personal' && !lootLocker.gameKey) {
       state.next = null;
-      state.runs = localRuns().filter(run => !run.coop && run.mode === mode).sort(compareRuns);
+      state.runs = localRuns().filter(run => !run.coop && !run.godforsaken && run.mode === mode).sort(compareRuns);
       render();
       return;
     }

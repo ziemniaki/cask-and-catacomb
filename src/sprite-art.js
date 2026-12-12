@@ -38,6 +38,30 @@ export function defineSprites(sprite) {
   ];
   legacySprite('player1', player, walk1);
   legacySprite('player2_1', partner, walk1);
+  // Seated in lotus, with a saffron kesa and a strand of dark prayer beads.
+  legacySprite('zen_master', {
+    o:'#1c101d',s:'#efb583',d:'#bb7049',l:'#ffe1ac',g:'#ffce55',r:'#dd6226',
+    b:'#8a2822',w:'#fff4d5',k:'#431f36'
+  }, [
+    '......oooo......','.....olllso.....','....olssssdo....','....osssssdo....',
+    '...osoossooso...','....osssssdo....','.....owwwwo.....','....ogowworo....',
+    '...ogrgookrbo...','..ogrbrgkrrbbo..','..orbssggssrbo..','...oobrrrrboo...',
+    '..oggrbbbbrrgo..','.ogrrgggggrrbbo.','..oobbbbbbboo...','....ooooooo.....'
+  ]);
+
+  const armor={o:'#120e1c',s:'#fac796',e:'#1b1220',h:'#1d1b32',g:'#ffda7a',
+    c:'#417e9f',d:'#203352',r:'#e34e3a',l:'#e4eef0'};
+  const helmet=[
+    '..g..oooooo..g..','...ggohhhogg....','...ohggggggho...','..ohhhgggghhho..',
+    '..oosessssesoo..','...ohssssssho...','..ogohrrrrhogo..','..occogllgocco..',
+    '.ogggcoddocgggo.','.occcodggdoccco.','..ooogrrrrgooo..','....occddcco....'
+  ];
+  const stride=['...ocddooddco...','...oddo..oddo...','...ooo....ooo...','................'];
+  const step=['..ocddo..oddco..','..ooo......ooo..','................'];
+  for(const [name,pal] of [['samurai',armor],['samurai2_',{...armor,c:'#e34b56',d:'#75192e',r:'#fff0bd'}]]) {
+    legacySprite(name+'0',pal,[...helmet,...stride]);
+    legacySprite(name+'1',pal,['................',...helmet,...step]);
+  }
 
   const invaderPal = {
     o: '#12050a', s: '#c98e89', e: '#ff243c', h: '#290e14',

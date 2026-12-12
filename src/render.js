@@ -1,10 +1,10 @@
-import { NEON } from './party.js?v=2';
+import { NEON } from './party.js?v=3';
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
-import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=11';
-import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=36';
-import { SPRITES } from './sprites.js?v=35';
+import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=12';
+import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=37';
+import { SPRITES } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=96';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=97';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -896,6 +896,19 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
 
   function drawActors(game, playerX, playerY) {
     const { curFloor: floor, player: p, time } = game;
+    if (floor.master) {
+      const {x,y}=floor.master;
+      const t=reducedMotion.matches?0:time;
+      const lift=y-5+Math.sin(t*2.7)*1.6;
+      shadow(x,y+6,8,2.4);
+      circle('#ffc24527',x,lift-3,12);
+      circle('#ffcc5545',x,lift-4,9);
+      drawSprite('zen_master',x,lift,19,19);
+      for(let i=0;i<5;i++){
+        const a=t*1.6+i*Math.PI*.4;
+        rect('#ffe5a0',x+Math.cos(a)*12,lift+5+Math.sin(a)*3,1.5,1.5);
+      }
+    }
     if (floor.shady) drawSprite('shady', floor.shady.x, floor.shady.y - 2, 18, 22);
     if (floor.barkeep) drawSprite('barkeep', floor.barkeep.x, floor.barkeep.y);
     if (floor.merchant) {
@@ -1148,7 +1161,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     if (p.buff?.id === 'phase') ctx.globalAlpha = 0.55;
     else if (p.invuln > 0 && (reducedMotion.matches || Math.floor(time * 24) % 2 === 0)) ctx.globalAlpha = 0.45;
     if (p.fx < -0.05) ctx.scale(-1, 1);
-    drawSprite((p.id===2?'player2_':'player') + Math.floor(p.walkAnim) % 2, 0, 0);
+    const outfit=p.godforsaken ? (p.id===2?'samurai2_':'samurai') : (p.id===2?'player2_':'player');
+    drawSprite(outfit + Math.floor(p.walkAnim) % 2, 0, 0);
     drawShoes(p.shoes);
     if (p.headgear) drawSprite(HEADGEAR[p.headgear].sprite, 0, -3);
     const showCrown = p.crownLevel >= MAX_ITEM_LEVEL || p.crownShowTimer > 0;
@@ -1355,6 +1369,12 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
       if(shot.isSunDart||shot.isVaultDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
+      } else if(shot.kind==='moonBlade'){
+        rect(shot.color,-4,-7,2,14);
+        rect('#fff4e8',-2,-5,2,10);
+        rect(shot.color,-7,-9,3,2);
+        rect(shot.color,-7,7,3,2);
+        rect('#ff91b68a',-8,-2,5,4);
       } else if(shot.cat){
         rect('#ff72c8',-11,-2,7,2);
         rect('#58ffe2',-9,0,6,2);

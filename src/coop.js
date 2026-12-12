@@ -1,5 +1,5 @@
-import { setPartyEnabled } from './party.js?v=2';
-import { collidesWorld, collidesProps } from './world.js?v=96';
+import { setPartyEnabled } from './party.js?v=3';
+import { collidesWorld, collidesProps } from './world.js?v=97';
 
 export const MIN_COOP_ZOOM = 0.62;
 export const alive = p => !!p && !p.downed && p.hp > 0;
@@ -13,7 +13,7 @@ export function getNearestLivingPlayer(g, x, y) {
 }
 
 // Both players own the same weapons, but choose their active slots independently.
-const shared = ['weapons','weaponMods','itemLevels','headgear','shoes','lampLevel',
+const shared = ['godforsaken','weapons','weaponMods','itemLevels','headgear','shoes','lampLevel',
   'crownLevel','crownJewels','hasSunlitDew','hasVaultRelic','ultra','pourId','barrelRotCharges',
   'weaponUses','hatWear','shoeWear'];
 export function syncCoopGear(g) {

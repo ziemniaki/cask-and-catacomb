@@ -1,5 +1,5 @@
 import { defaultKeys, menuKey } from './preferences.js?v=87';
-import { getHighScore, updateHighScore, getRunAchievementPoints, loadSavedAchievements } from './achievements.js?v=36';
+import { getHighScore, updateHighScore, getRunAchievementPoints, loadSavedAchievements } from './achievements.js?v=37';
 import { SFX } from './audio.js?v=34';
 const COLORS={base:'#e8cc8e',silver:'#cfd9e8',gold:'#ffd84d',odd:'#7be89c'};
 export function createAchievementUI(game, bindings = () => defaultKeys) {
@@ -35,8 +35,9 @@ export function createAchievementUI(game, bindings = () => defaultKeys) {
   function showEnd() {
     const coins=game.coins||0,points=getRunAchievementPoints(game),score=coins+points;
     let previous=Math.max(game.highScore||0,getHighScore());
-    if (game.coopRun) {
-      const key=(game.partyRun?'cc_best_party_':'cc_best_2p_')+(game.player.ultra?'ultra':'normal');
+    const separate=game.coopRun || game.player.godforsaken;
+    if (separate) {
+      const key=(game.player.godforsaken?'godforsaken_':'')+(game.partyRun?'cc_best_party_':game.coopRun?'cc_best_2p_':'cc_best_solo_')+(game.player.ultra?'ultra':'normal');
       previous=0;
       try {
         previous=Number(globalThis.localStorage?.getItem(key)) || 0;
@@ -44,7 +45,7 @@ export function createAchievementUI(game, bindings = () => defaultKeys) {
       } catch {}
     } else game.highScore=Math.max(previous,updateHighScore(score));
     game.finalScore=score;
-    el('endScore').textContent=String(score);el('endBest').textContent=String(game.coopRun ? Math.max(previous,score) : game.highScore);
+    el('endScore').textContent=String(score);el('endBest').textContent=String(separate ? Math.max(previous,score) : game.highScore);
     el('endAchievements').textContent='Achievements: +'+points+' pts';
     el('newHighScore').classList.toggle('hidden',score<=previous);
     list('run-trophies',game.achievements?.unlockedList||[],true);
