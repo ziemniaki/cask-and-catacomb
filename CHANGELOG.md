@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the Last Belfry on +1 above the Tavern. Ring the bell for an optional duel against Dame Vesper and earn a shared movement and dash relic.
+
 - Godforsaken starts with the Legendary katana’s dash and slash. Each level improves melee stats. Moon waves follow every third swing, then every other swing from Lv.14. From Lv.18, three landed swings trigger a storm that grows from four blades to twelve by Lv.30.
 - Mob contact, Knight grabs, and direct weapon hits follow the animated enemy sprite. Stunned Minotaurs and materializing Ash Wraiths deal no contact damage. Player shots check the full path from launch and hit enemies in travel order up to the first wall.
 - The mobile gamepad has round, translucent buttons and a fixed Use button that lights up near an interaction. Players can steer, attack, and tap another action with separate fingers. Players can also slide from Attack and release on Use to interact.

@@ -1,7 +1,7 @@
 import { formatKeyCode } from './controls.js?v=2';
 import { SPRITES } from './sprites.js?v=36';
 import { spriteIcon, setSpriteImage } from './item-icons.js?v=93';
-import { attackBlocked, dashRestricted } from './combat.js?v=108';
+import { attackBlocked, dashRestricted } from './combat.js?v=109';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
 } from './content.js?v=39';
@@ -88,7 +88,9 @@ export function bindHud(game, ui) {
     ui.healthIcon.alt = player.ultra ? 'Ultra-nightmare health · 1 HP' : 'Health';
     ui.coinText.textContent = compactGold(game.coins);
     ui.coinText.title = String(game.coins);
-    ui.currentFloor.textContent = String(-game.curFloor.depth);
+    ui.currentFloor.textContent = game.curFloor.belfry ? '+1' : String(-game.curFloor.depth);
+    ui.currentFloor.classList.toggle('spur',!!game.trainingRelics?.length);
+    ui.currentFloor.title=game.trainingRelics?.length?'Vesper’s Spur · +8% movement · −15% dash cooldown':'';
 
     weapon = activeWeapon(player);
     ui.btnAttack.classList.toggle('ranged', weapon.type !== 'melee');

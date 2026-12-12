@@ -1,31 +1,32 @@
+import { belfry, challenge } from './belfry.js?v=1';
 import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=3';
-import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=4';
-import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=5';
-export * from './coop.js?v=5';
+import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=5';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=6';
+export * from './coop.js?v=6';
 import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=2';
 import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=93';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=9';
 import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=38';
 import { createAchievementUI } from './ui.js?v=42';
-import { bindHud } from './hud.js?v=115';
+import { bindHud } from './hud.js?v=116';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
 import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=115';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=108';
+import { createCombat } from './combat.js?v=109';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=39';
 import { bindInputs } from './input.js?v=90';
-import { createRenderer } from './render.js?v=109';
+import { createRenderer } from './render.js?v=110';
 import { buildAllSprites } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   generateVaultPocketFloor, setPocketGate, generateMeadowPocketFloor, createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=98';
+} from './world.js?v=99';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -56,7 +57,7 @@ const game = {
   mode: 'title', paused: false, setPaused, togglePause, tavernSpeechIdx: 0, time: 0, hitStop: 0, shake: 0,
   maxDepth: 0, escapeMode: false, coins: 0, kills: 0, highScore: getHighScore(),
   toastTimer: 0, horrorFlicker: 0, nextInteraction: 0,
-  arrival: null, floors: [], curFloor: null, player: null,
+  arrival: null, trainingRelics: [], tower: [], floors: [], curFloor: null, player: null,
   camX: 0, camY: 0,
   potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false,
   gravelordRun: Math.random() < 0.25, gravelordFloor: randInt(2, 9),
@@ -430,7 +431,9 @@ function exitPocketRealm(retreat=false) {
 }
 
 function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = false } = {}) {
-  if(depth<0||depth>MAX_BONUS_DEPTH)return;
+  if(depth < -1 || depth>MAX_BONUS_DEPTH)return;
+  if(depth===-1 && (game.curFloor?.depth!==0 || game.escapeMode)) return;
+  if(game.curFloor?.stage==='duel' && game.tower[1]===game.curFloor) return;
   if(game.curFloor?.vaultMines)game.curFloor.vaultMines=game.mines;
   const from = game.curFloor?.depth;
   const p = game.player;
@@ -440,8 +443,9 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   p.poisonGroundT = 0;
   const firstDescent=depth>game.maxDepth;
   game.maxDepth = Math.max(game.maxDepth, depth);
-  game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab, meadowTargetFloor:game.meadowTargetFloor, vaultTargetFloor:game.vaultTargetFloor});
-  const f = game.curFloor = game.floors[depth];
+  if(depth===-1) game.tower[1] ??= belfry();
+  else game.floors[depth] ??= depth === 0 ? createTavernFloor() : generateDungeonFloor(depth, p, game.scrollQuest?.targetFloor, game.snailFound ? null : game.snailFloor, game.gravelordRun ? game.gravelordFloor : null, game.invasionRun ? game.invasionFloor : null, {unpaidTab:game.unpaidTab, meadowTargetFloor:game.meadowTargetFloor, vaultTargetFloor:game.vaultTargetFloor});
+  const f = game.curFloor = depth<0 ? game.tower[-depth] : game.floors[depth];
   if (game.party) partyFloor(game);
 
   updateDungeonClock();
@@ -454,7 +458,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   game.horrorFlicker = 0;
   game.nextInteraction = game.time + 0.18;
   const carried = p.downed, partnerCarried=game.player2?.downed;
-  positionPlayer(ascending && depth===10 && f.crownReturnPos ? f.crownReturnPos : ascending ? f.spawnDown : f.spawnUp);
+  positionPlayer(from===-1 && depth===0 ? f.fromBelfry : ascending && depth===10 && f.crownReturnPos ? f.crownReturnPos : ascending ? f.spawnDown : f.spawnUp);
 
   game.arrival = depth > 0 ? {x: p.x, y: p.y, until: game.time + 1.5} : null;
   for (const enemy of f.enemies) {
@@ -469,7 +473,13 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
     finishRun(true, null, viaRoyalPortal);
     return;
   }
-  if (depth === 0) {
+  if (f.belfry) {
+    toast(p.godforsaken?'鐘楼 · +1':'+1 · THE LAST BELFRY', f.stage==='won'
+      ? 'The bell is still. Vesper has gone below.'
+      : '“The third bell is quiet at its heart.” Ring to duel Dame Vesper. Defeat ends your run.', 'location');
+  } else if (depth === 0 && from===-1) {
+    announceLocation('THE TAVERN',game.trainingRelics.length?'The barkeep nods at your spur. “She taught me, too.”':'The bell can wait.');
+  } else if (depth === 0) {
     game.tavernSpeechIdx = randInt(0, TAVERN_NPC_LINES.length - 1);
     if (game.maxDepth > 0) {
       if (p.crownLevel > game.crownTributeLevel) {
@@ -487,7 +497,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
       p.hp += healed;
       if (healed > 0) floatText(p.x, p.y - 14, '+' + healed + ' HP', '#59ff88');
       announceLocation('THE TAVERN', 'The barkeep pours a tonic. The Reliquary awaits in the depths.');
-    } else announceLocation('THE TAVERN', 'The barkeep offers healing. The trapdoor leads below.');
+    } else announceLocation('THE TAVERN', 'Train upstairs at the brass bell. The trapdoor leads below.');
   } else if (CROWN_VAULT_FLOORS[depth]) {
     const floorName = 'FLOOR -' + depth + ': ' + CROWN_VAULT_FLOORS[depth].name;
     if (openingVault) {
@@ -578,7 +588,7 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   updatePrompt();
   ui.endTitle.textContent = p.godforsaken ? (victory?'生還 · VICTORY':'落命 · DEFEAT') : victory ? 'THE DEBT IS PAID' : 'YOU PERISHED';
   ui.endTitle.style.color = victory ? '#c6ad74' : '#b85d55';
-  const location = game.curFloor.depth ? 'Floor −' + game.curFloor.depth : 'Tavern';
+  const location = game.curFloor.belfry ? 'The Last Belfry · +1' : game.curFloor.depth ? 'Floor −' + game.curFloor.depth : 'Tavern';
   const fields = runFields(entry, victory ? entry.fate : entry.fate + ' · ' + location);
   ui.endMode.textContent = (p.godforsaken?'Godforsaken · ':'')+(entry.mode === 'ultra' ? 'Ultra-nightmare' : 'Classic');
   ui.endSubtitle.replaceChildren(fields.fate);
@@ -626,7 +636,7 @@ function startNewRun() {
     invasionTriggered: false, invasionDefeated: false, invaderSoul: null,
     returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(), vaultTargetFloor: rollVaultTargetFloor(),
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
-    coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, floors: [], player: createPlayer()
+    coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, trainingRelics: [], tower: [], floors: [], player: createPlayer()
   });
   game.party=null;
   game.partyRun=false;
@@ -680,7 +690,7 @@ function pickupPrompt(pickup, player) {
   return player[playerKey] === id ? nextTier(name, level) : 'Wear ' + tierName(name, level);
 }
 
-const transitions = new Set(['down','up','crownStairs','royalPortal','pocketEnter','pocketExit']);
+const transitions = new Set(['bell','down','up','crownStairs','royalPortal','pocketEnter','pocketExit']);
 function findInteraction(p = game.player) {
   if (p.downed) return null;
   const f = game.curFloor;
@@ -704,7 +714,8 @@ function findInteraction(p = game.player) {
   if(f.realmId==='vault'&&f.gates[1].closed){const gate=f.gates[1];consider('vaultGate',gate,32,f.hasVaultKey?'Unlock Brass Gate':'Locked Brass Gate','item_vaultkey');}
   if(f.vaultChest&&!f.vaultChest.opened)consider('vaultChest',f.vaultChest,32,'Claim Gilded Aegis','item_vaultrelic');
   if (f.shrine && !f.shrine.opened) consider('sunlitShrine', f.shrine, 32, f.shrine.locked ? 'Vine-Sealed Shrine' : 'Claim Sunlit Shrine', 'item_dew');
-  const downLabel = f.stairsOpen
+  if(f.belfry && f.stage==='quiet') consider('bell',f.bell,30,p.godforsaken?'決闘 · Ring bell to fight':'Ring bell · Defeat ends run','sword');
+  const downLabel = f.belfry ? (f.stairsOpen?'Return to Tavern':'Duel in progress') : f.stairsOpen
     ? 'Descend to −' + (f.depth + 1)
     : 'Locked. Defeat ' + f.initialFoes + ' defenders';
   consider('down', f.stairsDownPos, 26, downLabel, f.stairsOpen ? 'down' : 'lock', f.stairsOpen);
@@ -716,7 +727,7 @@ function findInteraction(p = game.player) {
     consider('crownStairs', f.crownStairs, 32, label, available ? 'down' : 'lock', available);
   }
   if (f.royalPortal?.active) consider('royalPortal', f.royalPortal, 30, 'Return to Tavern', 'portal');
-  consider('up', f.stairsUpPos, 26, f.depth === 1 ? 'Return to Tavern' : 'Ascend to −' + (f.depth - 1), 'up');
+  consider('up', f.stairsUpPos, 26, f.depth === 0 ? 'Ascend to +1 · Last Belfry' : f.depth === 1 ? 'Return to Tavern' : 'Ascend to −' + (f.depth - 1), 'up');
   for (const pickup of f.pickups) {
     if (!INTERACTIVE_PICKUPS.has(pickup.kind)) continue;
     const icon = pickup.kind === 'reliquary' ? 'relic' : pickup.kind === 'scroll' ? 'scroll' : 'box';
@@ -755,7 +766,7 @@ function findInteraction(p = game.player) {
     const occ = getDoorOccupancy(game,best.ref.x,best.ref.y);
     if (occ.livingCount === 2) {
       best.waiting = !occ.ready;
-      const verb = best.type === 'down' ? 'Descend' : best.type === 'up' ? 'Ascend' :
+      const verb = best.type === 'bell' ? 'Duel' : best.type === 'down' ? 'Descend' : best.type === 'up' ? 'Ascend' :
         best.type === 'pocketExit' || best.type === 'royalPortal' ? 'Return' : 'Enter';
       best.label = best.waiting ? 'Waiting for P'+occ.waitingForIds[0]+' (1/2)' : verb+' Together (2/2)';
     }
@@ -1014,6 +1025,13 @@ function interact(p = game.player) {
   if (interaction.waiting) { toast(interaction.label,'Stand together at the same entrance.'); return; }
   const f = game.curFloor;
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
+  if(interaction.type==='bell'){
+    challenge(game);
+    toast(p.godforsaken?'決闘 · 鐘の騎士':'DAME VESPER','Dodge red. Strike on gold. Stand inside the third toll.');
+    game.toastTimer=1.5;
+    updatePrompt();
+    return;
+  }
   if(interaction.type==='pocketEnter'){enterPocketRealm(interaction.ref);return;}
   if(interaction.type==='pocketExit'){exitPocketRealm();return;}
   if(interaction.type==='vaultGate'){
@@ -1061,6 +1079,7 @@ function interact(p = game.player) {
   } else if (interaction.type === 'down') {
     if (!interaction.available) {
       SFX.hit();
+      if(f.belfry) return;
       toast('GRATE LOCKED!', 'Defeat ' + f.initialFoes + ' remaining defenders to descend.');
       return;
     }
@@ -1077,7 +1096,7 @@ function interact(p = game.player) {
     returnViaRoyalPortal();
   } else if (interaction.type === 'up') {
     SFX.stairs();
-    enterFloor(f.depth - 1, true);
+    enterFloor(f.depth - 1, f.depth!==0);
   } else if (interaction.type === 'gravelordShrine') {
     if (!hasCollectedSnail(game) || interaction.ref.state !== 'idle') return;
     game.pendingShrine = interaction.ref;
@@ -1314,6 +1333,7 @@ function updatePlayer(dt, p = game.player) {
     }
   } else if (p.stun <= 0) {
     let speed = BASE_SPEED;
+    for(let i=0;i<game.trainingRelics.length;i++) speed*=game.trainingRelics[i].speed;
     if (p.headgear === 'hood') {
       const hl = itemLevel(p, 'hood');
       speed *= hl >= 6 ? 1.26 : hl >= 3 ? 1.18 : 1.14;

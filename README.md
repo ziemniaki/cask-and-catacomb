@@ -2,6 +2,14 @@
 
 A dark fantasy pixel-art roguelike that starts in a tavern with two cats. Fight through nine procedurally generated floors, steal the Clockwork Astral Reliquary from the vault on Floor -10, and climb back to the Tavern. The return trip brings faster shadow respawns and a 5,000-coin bounty if you make it home.
 
+## +1 · The Last Belfry
+
+Take the gold stairs beside the bar. You can turn back until you ring the bell in the centre. In co-op, both standing players must gather at the bell. Once you ring, the stairs lock until Dame Vesper yields. Defeat ends the run.
+
+Vesper sidesteps incoming shots and circles between attacks. Step across the marked lane before she lunges. Leave the red disc before she sweeps. Every third attack rings the bell. Stand in the quiet centre or outside the ring. Gold marks her recovery, when direct hits deal 150% damage. She speeds up below half health.
+
+Vesper’s Spur gives the whole party 8% faster movement and 15% shorter dash cooldowns for the rest of the run. The gold star beside the floor number marks the reward. It stacks with equipment and other relics. The duel awards no gold or ordinary drops. Tower visits leave dungeon time, depth and floor progress alone.
+
 ## Controls
 
 | Action | Keyboard | Touch |

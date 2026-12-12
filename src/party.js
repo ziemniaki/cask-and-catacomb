@@ -55,7 +55,7 @@ export function partyFloor(game, random=Math.random) {
   if (!show) {
     const cast=choose(casts,random);
     const hue=Math.floor(random()*NEON.length);
-    show={hue, title:floor.isPocket || !floor.depth ? 'Disco' : cast[0], colors:new WeakMap()};
+    show={hue, title:floor.belfry ? 'Bell rave' : floor.isPocket || !floor.depth ? 'Disco' : cast[0], colors:new WeakMap()};
     round.shows.set(floor,show);
     for (const mob of floor.enemies) {
       show.colors.set(mob,choose(NEON,random));

@@ -59,6 +59,7 @@ export function createTavernFloor() {
   grid[boardY][boardX] = T.BOARD;
   grid[8][4] = grid[8][12] = T.PILLAR;
   grid[10][8] = T.DOWN;
+  grid[4][8] = T.UP;
 
   const floor = {
     depth: 0, w, h, grid, blightTiles: [], blightLookup: new Map(), treasureFountains: [],
@@ -91,7 +92,7 @@ export function createTavernFloor() {
     spawnUp: { x: 8.5 * TILE, y: 7.2 * TILE },
     spawnDown: { x: 8.5 * TILE, y: 9.6 * TILE },
     stairsDownPos: center(8, 10),
-    stairsUpPos: null,
+    stairsUpPos: center(8,4), fromBelfry: center(8,5),
     stairsOpen: true,
     initialFoes: 0
   };

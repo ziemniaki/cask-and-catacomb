@@ -1,4 +1,5 @@
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=5';
+import { updateVesper, yieldDuel } from './belfry.js?v=1';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=6';
 import { pickInvaderProfile } from './invaders.js?v=9';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=12';
 import { recordAchievementEvent } from './achievements.js?v=38';
@@ -8,7 +9,7 @@ import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=98';
+} from './world.js?v=99';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -90,6 +91,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
       return;
     }
+    if(floor.belfry) return;
     const previous = floor.initialFoes;
     if (updateFloorClearance(floor)) {
       SFX.unlock();
@@ -315,6 +317,13 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
 
   function enemySlain(enemy, cause = 'other', weaponId = null, p = game.player) {
     const f = game.curFloor;
+    if(enemy.vesper) {
+      yieldDuel(game);
+      particles(enemy.x,enemy.y,'#ffd77c',16,78);
+      toast(game.player.godforsaken?'鐘の拍車 · VESPER’S SPUR':'VESPER’S SPUR','“Carry the rhythm below.” +8% movement, −15% dash cooldown for this run.');
+      refreshHud();
+      return;
+    }
     const killGoldMult=weaponId&&['weapon','spectralCud','ghostraffeGulp'].includes(cause)?getWeaponStats(p,weaponId).greedyGold||1:1;
     recordAchievementEvent(game, 'enemyKill', {enemy, cause, weaponId});
     if(f.realmId==='vault'&&f.ambushActive&&!f.ambushCleared){
@@ -463,6 +472,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     scaleEnemy(enemy,game.coop);
     if (enemy.hp <= 0) return false;
     if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause=opts.fromTrap?'trap':'sunDart';weaponId=null;}
+    if(enemy.vesper) {
+      if(enemy.state==='salute') return false;
+      if(!isDot) amount*=enemy.state==='open' ? 1.5 : .55;
+    }
     if(enemy.isEnt){
       if((enemy.ironbark||0)>0){
         if(!opts?.fromSunDart){SFX.plateClick();particles(enemy.x,enemy.y,'#946239',5,50);floatText(enemy.x,enemy.y-18,'THUNK! 0','#d9cfa9');return false;}
@@ -534,6 +547,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (game.party?.wild==='bass' || game.party?.wild==='snow') partyPulse(p,game.party.wild);
     if (game.party?.trick==='burst') {
       for (let i=0;i<8;i++) partySpark(p,angle+i*Math.PI/4,i);
+    }
+    if(game.trainingRelics?.length) {
+      for(const relic of game.trainingRelics) p.dashCd*=relic.recovery;
     }
     p.dashCooldownDuration = p.dashCd;
     p.dashTime = 0.17 * jordanMult;
@@ -2372,6 +2388,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         }
       }
       if (e.freezeT > 0 || landingProtected) continue;
+      if(e.vesper) {
+        updateVesper(game,e,dt,damagePlayer);
+        if(game.mode!=='play') return;
+        continue;
+      }
       chaseEnemy(e, dt);
       if (game.mode !== 'play') return;
       if(e.escaped){f.enemies.splice(i,1);continue;}
