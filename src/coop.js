@@ -1,5 +1,5 @@
-import { setPartyEnabled } from './party.js?v=3';
-import { collidesWorld, collidesProps } from './world.js?v=97';
+import { setPartyEnabled } from './party.js?v=4';
+import { collidesWorld, collidesProps } from './world.js?v=98';
 
 export const MIN_COOP_ZOOM = 0.62;
 export const alive = p => !!p && !p.downed && p.hp > 0;

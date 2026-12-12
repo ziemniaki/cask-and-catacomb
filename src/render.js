@@ -1,10 +1,12 @@
-import { NEON } from './party.js?v=3';
+import { createMangaOverlay, paintScreen, paintMat, paintTorii } from './manga.js?v=1';
+import { KATANA_CAP } from './godforsaken.js?v=2';
+import { NEON } from './party.js?v=4';
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
 import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=12';
-import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=37';
+import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=38';
 import { SPRITES } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, rand } from './util.js?v=26';
-import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=97';
+import { T, isWalkableTile, getNavigation, hasLineOfSight, tileIndex, tilePoint } from './world.js?v=98';
 
 const GHOST_SEGMENTS = [0,0.18,0.42,0.70,1];
 const GHOST_HEIGHTS = [2,3,4,6];
@@ -17,6 +19,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   const viewport = canvas.parentElement;
   const ctx = canvas.getContext('2d', {alpha: false});
   if (!ctx || !viewport) return { draw() {} };
+  let manga;
   const lightCanvas = document.createElement('canvas');
   const light = lightCanvas.getContext('2d');
   const glitchCanvas = document.createElement('canvas');
@@ -398,7 +401,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   const terrain = document.createElement('canvas');
   const terrainCtx = terrain.getContext('2d');
   const animatedTiles = [];
-  let terrainFloor, terrainPalette, terrainShow;
+  let terrainFloor, terrainPalette, terrainShow, terrainVow;
   function paintTerrain(floor, pal) {
     terrain.width = floor.w * TILE;
     terrain.height = floor.h * TILE;
@@ -436,6 +439,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         }
         if (tile === T.WALL) {
           if (floor.grid[ty + 1]?.[tx] !== undefined && floor.grid[ty + 1][tx] !== T.WALL) {
+            if (terrainVow) {
+              paintScreen(fill,x,y);
+              continue;
+            }
             fill(tavern ? '#4a2e20' : (pal.wallFace || pal.wall), x, y, TILE, TILE);
             fill(tavern ? '#6b422a' : pal.wallTop, x, y, TILE, 7);
             fill('#0006', x, y + 13, TILE, 1);
@@ -456,6 +463,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
           if (hash === 0) fill(pal.accent, x + 4, y + 5, 5, 3);
         }
 
+        if (terrainVow && tile===T.FLOOR) paintMat(fill,x,y,tavern);
         switch (tile) {
           case T.PILLAR:
             fill(tavern ? '#52321e' : (pal.pillarBody || pal.wall), x + 3, y + 2, TILE - 6, TILE - 4);
@@ -615,10 +623,11 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
   }
 
 
-  function drawTiles(floor, time, escape, theme, show) {
+  function drawTiles(floor, time, escape, theme, show, vow) {
     if(floor.realmId==='vault'){drawVaultBackground(floor);return;}
     const pal = floor.depth === 0 || floor.daylight ? null : getFloorPalette(theme, floor.depth);
-    if (floor !== terrainFloor || pal !== terrainPalette || show!==terrainShow) {
+    if (floor !== terrainFloor || pal !== terrainPalette || show!==terrainShow || vow!==terrainVow) {
+      terrainVow=vow;
       paintTerrain(floor,pal);
       terrainShow=show;
       if (show && !floor.isPocket) {
@@ -668,6 +677,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
           if (escape) outline('#48f5ff', x + 2, y + 2, TILE - 4, TILE - 4);
           break;
       }
+      if(vow && (tile===T.UP || tile===T.DOWN)) paintTorii(rect,x,y);
     }
   }
 
@@ -1110,6 +1120,29 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         return;
       }
     }
+    if (p.godforsaken && !p.downed) {
+      if (p.itemLevels.katana<KATANA_CAP) {
+        ctx.save();
+        ctx.translate(playerX,playerY);
+        ctx.rotate(Math.atan2(p.fy,p.fx));
+        rect('#231320',14,-1.5,10,3);
+        rect('#ffb6ca',15,-.5,8,1);
+        rect('#fff8d8',24,-1,2,2);
+        ctx.restore();
+      } else if (!reducedMotion.matches && time-p.stormAt<.15) {
+        const d=(time-p.stormAt)/.15;
+        ctx.save();
+        ctx.translate(playerX,playerY);
+        ctx.globalAlpha=1-d;
+        for(let i=0;i<18;i++) {
+          ctx.rotate(Math.PI/9);
+          const start=17+44*d+i%3*3;
+          rect('#190f18',start,-1,25+i%5*4,2);
+          rect('#ffe5a0',start+2,-1,20+i%5*4,1);
+        }
+        ctx.restore();
+      }
+    }
     if (p.grabbedBy && p.grabbedBy.hp > 0) {
       ctx.save();
       ctx.strokeStyle = '#cad4e6';
@@ -1369,6 +1402,11 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       ctx.translate(shot.x, shot.y);
       ctx.rotate(shot.kind === 'bone' ? shot.rot || 0 : Math.atan2(shot.vy, shot.vx));
       if(shot.isSunDart||shot.isVaultDart){rect('#473515',-5,-2,10,4);rect('#ffd452',-4,-1,8,2);rect('#fff5b8',1,-1,3,1);
+      } else if (shot.precision) {
+        rect('#210f20',-10,-2,14,4);
+        rect('#ec3d68',-14,-1,15,2);
+        rect('#fff9dc',-7,-1,12,1);
+        rect('#ffced5',1,-2,2,4);
       } else if(shot.kind==='moonBlade'){
         rect(shot.color,-4,-7,2,14);
         rect('#fff4e8',-2,-5,2,10);
@@ -1420,6 +1458,20 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     ctx.textAlign = 'center';
     for (const label of game.floatingTexts) {
       ctx.globalAlpha = clamp(label.life / label.maxLife, 0, 1);
+      if (label.impact && label.life > .53) {
+        ctx.save();
+        ctx.translate(label.x, label.y);
+        ctx.rotate(-.25);
+        const scale=reducedMotion.matches ? 1 : 1+Math.max(0,label.life-.7)*3;
+        ctx.scale(scale,scale);
+        ctx.font='900 11px "Yu Mincho",serif';
+        ctx.lineWidth=3;
+        ctx.strokeStyle='#1b1020';
+        ctx.strokeText('ズバッ',0,-11);
+        ctx.fillStyle='#ffcb9c';
+        ctx.fillText('ズバッ',0,-11);
+        ctx.restore();
+      }
       ctx.fillStyle = '#000';
       ctx.fillText(label.text, Math.floor(label.x) + 1, Math.floor(label.y) + 1);
       ctx.fillStyle = label.color;
@@ -1708,7 +1760,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     viewTop = camY - y / zoom;
     viewRight = viewLeft + width / zoom;
     viewBottom = viewTop + height / zoom;
-    drawTiles(f, game.time, game.escapeMode, game.dungeonTheme, game.party?.show);
+    drawTiles(f, game.time, game.escapeMode, game.dungeonTheme, game.party?.show, !!game.player.godforsaken);
     if (game.party?.show) disco(game,camX,camY);
     drawScenery(game);
     drawPickups(f.pickups, game.time, game.potionColors);
@@ -1724,6 +1776,10 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       if (compassArrows && !f.isPocket) drawCompass(game);
       drawGlitchEffect(game);
       drawGravelordBar(game);
+      if (game.player.godforsaken) {
+        manga ??= createMangaOverlay(ctx);
+        manga(game,width,height,reducedMotion.matches);
+      }
     }
   }
 

@@ -1,14 +1,14 @@
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=4';
-import { pickInvaderProfile } from './invaders.js?v=8';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=5';
+import { pickInvaderProfile } from './invaders.js?v=9';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=12';
-import { recordAchievementEvent } from './achievements.js?v=37';
+import { recordAchievementEvent } from './achievements.js?v=38';
 import { SFX } from './audio.js?v=34';
-import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=37';
+import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=38';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
 import {
   setPocketGate, T, collidesProps, stampBlightCluster, raycastBeam, isWalkableTile, collidesWorld, findVinePath, freezeFloorArea, getNavigation, hasLineOfSight, isPointOnIce, isPointSolid, isTileSolid, makeEnemy, moveWithCollision,
   enemyRadius, findEnemyPlacement, overlapsSpawnBox, nearestWalkablePoint, pickFleeHeading, spawnLootAt, spawnVaultLootAt, tileIndex, tilePoint, updateFloorClearance
-} from './world.js?v=97';
+} from './world.js?v=98';
 
 export const FLYING_ENEMIES = new Set(['dynamiter', 'wraith', 'vampire', 'bat', 'thief', 'glTickDrone']);
 
@@ -511,7 +511,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (!enemy.grabbing) moveWithCollision(game.curFloor, enemy, kx * 0.06 * knock, ky * 0.06 * knock, enemy.type === 'gravelord' ? enemyRadius(enemy) : enemy.size * 0.35, !FLYING_ENEMIES.has(enemy.type));
     if (!isDot) SFX.hit();
     if (!isDot) game.hitStop = Math.max(game.hitStop, crit ? 0.038 : 0.018);
-    floatText(enemy.x + rand(-5, 5), enemy.y - 12, String(Math.ceil(damage)) + (crit ? '!' : ''), crit ? '#ffe14d' : '#ffffff');
+    floatText(enemy.x + rand(-5, 5), enemy.y - 12, String(Math.ceil(damage)) + (crit ? '!' : ''), crit ? '#ffe14d' : '#ffffff', crit && game.player.godforsaken);
     particles(enemy.x, enemy.y, enemy.type === 'sludge' ? '#6eff54' : '#ff4d5a', isDot ? 2 : (crit ? 10 : 6), 85);
     if (enemy.hp <= 0) enemySlain(enemy, cause, weaponId, opts?.owner || attacker || game.player);
     return true;
@@ -583,7 +583,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     }
   }
 
-  function aimAngle(range, allowProjectiles = false, phasing = false) {
+  function aimAngle(range, allowProjectiles = false, phasing = false, precise = false) {
     const p = attacker || game.player;
     const f = game.curFloor;
     const facing = Math.atan2(p.fy, p.fx);
@@ -594,13 +594,16 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       const distance = dist(p.x, p.y, e.x, e.y);
       if (distance > range || (!phasing && !hasLineOfSight(f, p.x, p.y, e.x, e.y))) continue;
       const direction = angleTo(p, e);
-      const score = distance + Math.abs(angleDiff(direction, facing)) * 34;
+      const error = Math.abs(angleDiff(direction, facing));
+      // A small correction for eight-way keys. Never turn around to shoot.
+      if (precise && error > Math.PI / 15) continue;
+      const score = distance + error * (precise ? 900 : 34);
       if (score < bestScore) {
         bestScore = score;
         angle = direction;
       }
     }
-    if (bestScore !== Infinity) return angle;
+    if (precise || bestScore !== Infinity) return angle;
     if (allowProjectiles) {
       let bestShot = null;
       let bestShotDist = phasing ? range : 66;
@@ -635,6 +638,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
         });
       }
       if(storm) {
+        p.stormAt=game.time;
         particles(p.x,p.y,'#ffb2cd',12,100);
         floatText(p.x,p.y-22,'百花繚乱','#ffe281');
       }
@@ -1234,7 +1238,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     p.swingAnim = 0.16;
 
     const aimRange = w.type === 'melee' ? Math.max(76, w.range + 28) : 220;
-    const angle = aimAngle(aimRange, w.type === 'melee', !!w.phasing);
+    const precise = w.projectile === 'moonBlade';
+    const angle = aimAngle(precise ? w.range : aimRange, w.type === 'melee', !!w.phasing, precise);
     if (game.party?.wild==='cats' || (game.party?.wild==='boing' && w.type==='melee')) partySpark(p,angle,0);
     if (game.party?.wild==='mirror') {
       const other=p===game.player ? game.player2 : game.player;
@@ -1244,8 +1249,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       partySpark(p,angle-.28,0);
       partySpark(p,angle+.28,1);
     }
-    p.fx = Math.cos(angle);
-    p.fy = Math.sin(angle);
+    // Keep the original aim axis so held fire cannot creep around a circle.
+    if (!precise) {
+      p.fx = Math.cos(angle);
+      p.fy = Math.sin(angle);
+    }
     if (w.mod==='violent' && !p.grabbedBy) {moveWithCollision(game.curFloor,p,-Math.cos(angle)*w.recoil*.06,-Math.sin(angle)*w.recoil*.06,6.2,true);game.shake=Math.max(game.shake||0,3);}
     if (w.vine) {
       launchGrassVine(w, chance, multiplier, jackpot);
@@ -1260,6 +1268,14 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const damage = w.dmg * multiplier * (jackpot ? 2 : critical ? 1.6 : 1);
     if (w.type === 'ranged') {
       SFX[w.sound]();
+      if (precise) {
+        firePlayerShot(angle,w.speed,{
+          kind:'moonBlade', precision:true, breaksShield:w.breaksShield,
+          dmg:damage, critical, pierce:w.pierce, bounces:0, color:w.color,
+          life:(w.range-10)/w.speed
+        });
+        return;
+      }
       const shots = w.shots || 1;
       for (let shot = 0; shot < shots; shot++) {
         const spread = (shot - (shots - 1) / 2) * (w.spread || 0);
@@ -2396,6 +2412,11 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       if (shot.slow) {
         e.slowT = Math.max(e.slowT || 0, shot.slow);
         e.burnT = 0;
+      }
+      if (shot.breaksShield && e.shieldUp) {
+        e.shieldUp=false;
+        e.stateT=2.3;
+        floatText(e.x,e.y-18,'鎧砕き',shot.color);
       }
       damageEnemy(e, shot.dmg, shot.vx * 0.28, shot.vy * 0.28, shot.critical, 0, false, true, shot.kind==='spectralCud'?'spectralCud':'weapon', shot.weaponId, {owner:owner(shot)});
       if(shot.kind==='spectralCud'){particles(ix,iy,'#54ff9f',8,85);floatText(ix,iy-12,'SPLAT!','#9cf5b2');}

@@ -1,32 +1,53 @@
-// Extra levels are local to the vow. Ordinary equipment still stops at Legendary.
-export const FORMS = [
-  ['月牙', 'Moon Fang · Each cut launches a piercing crescent.'],
-  ['大蛇', 'Great Serpent · Double reach and a sweeping half-circle.'],
-  ['三日月', 'Triple Moon · Three waves per swing.'],
-  ['鎧砕き', 'Armor Splitter · Break guards and double knockback.'],
-  ['疾風', 'Gale · Faster cuts and 30% more running speed.'],
-  ['紅蓮', 'Crimson Lotus · Set enemies ablaze.'],
-  ['雪女', 'Snow Maiden · Waves slow foes and ricochet.'],
-  ['八方斬り', 'Eight Directions · Strike in a full circle.'],
-  ['天眼', 'Heavenly Eye · Every melee strike is critical.'],
-  ['百花繚乱', 'Ten Thousand Blossoms · Every third cut unleashes a storm.']
+// Each form adds to the one before it. The final form restores the original
+// Godforsaken attack, including the close sweep and every-third-cut storm.
+const training = [
+  ['燕', 'Swallow · Faster flight', {speed:340}],
+  ['一寸', 'One Inch · +0.5 damage', {dmg:5}],
+  ['遠山', 'Distant Peaks · Longer reach', {range:184}],
+  ['居合', 'Quick Draw · Shorter recovery', {cooldown:.31}],
+  ['針穴', 'Needle Eye · +5% critical chance', {crit:.20}],
+  ['貫通', 'Thread the Needle · Pierce a second foe', {pierce:2}],
+  ['白刃', 'Naked Steel · +0.5 damage', {dmg:5.5}],
+  ['流星', 'Meteor · Faster flight', {speed:390}],
+  ['霞', 'Mist · Longer reach', {range:210}],
+  ['抜刀', 'Unsheathed · Shorter recovery', {cooldown:.28}],
+  ['断鉄', 'Iron Cutter · +1 damage', {dmg:6.5}],
+  ['鷹の目', 'Hawk Eye · +5% critical chance', {crit:.25}],
+  ['雷光', 'Lightning · Faster flight', {speed:440}],
+  ['鎧砕き', 'Armor Splitter · Break knight guards', {breaksShield:true}],
+  ['鋭牙', 'Sharp Fang · +1 damage', {dmg:7.5}],
+  ['千里', 'Far Horizon · Longer reach', {range:240}],
+  ['残心', 'Steady Mind · Shorter recovery', {cooldown:.25}],
+  ['一文字', 'Straight Line · Pierce a third foe', {pierce:3}],
+  ['紅月', 'Red Moon · +1 damage', {dmg:8.5}],
+  ['疾風', 'Gale · Faster flight', {speed:490}],
+  ['天眼', 'Heavenly Eye · +10% critical chance', {crit:.35}],
+  ['神速', 'Divine Speed · Shorter recovery', {cooldown:.21}],
+  ['月蝕', 'Eclipse · +1.5 damage', {dmg:10}],
+  ['百花繚乱', 'Ten Thousand Blossoms · Triple waves, full sweep and a storm every third cut']
 ];
+export const FORMS=training.map(([name,text])=>[name,text]);
 export const KATANA_CAP=6+FORMS.length;
 
+// Build the progression once, outside continuous-fire and HUD updates.
+const stages=[{
+  type:'ranged', projectile:'moonBlade', sound:'katana', speed:290, range:154,
+  pierce:1, bounces:0, dmg:4.5, crit:.15, cooldown:.35, dashStep:0, arc:0
+}];
+for (const [, ,upgrade] of training.slice(0,-1)) stages.push({...stages.at(-1),...upgrade});
+
 export function awakenBlade(w) {
-  const rank=w.level-6;
   w.name='妖刀・神無月';
-  w.color=rank===10?'#ffe784':'#ff91b6';
-  w.dmg+=rank*1.5;
-  if (rank>=1) w.moonWaves=rank>=3?3:1;
-  if (rank>=2) { w.range*=2; w.arc=Math.PI; }
-  if (rank>=4) { w.breaksShield=true; w.knock*=2; }
-  if (rank>=5) { w.cooldown*=.76; w.moveBonus=1.30; }
-  if (rank>=6) w.burn=1.8;
-  if (rank>=7) w.frostWaves=true;
-  if (rank>=8) w.arc=Math.PI*2;
-  if (rank>=9) w.crit=1;
-  if (rank>=10) w.blossomStorm=true;
+  if(w.level<KATANA_CAP) {
+    Object.assign(w,stages[Math.max(0,w.level-6)]);
+    w.color='#ff91b6';
+    return;
+  }
+  Object.assign(w,{
+    color:'#ffe784', dmg:19.5, range:76, arc:Math.PI*2, moonWaves:3,
+    breaksShield:true, knock:190, cooldown:w.cooldown*.76, moveBonus:1.30,
+    burn:1.8, frostWaves:true, crit:1, blossomStorm:true
+  });
 }
 
 export function bindBlade(game) {

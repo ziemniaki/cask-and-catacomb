@@ -1,10 +1,10 @@
 import { runFate } from '../src/fate.js?v=87';
-import { ENEMY_TYPES } from '../src/content.js?v=37';
-import { compareRuns, runScore, validRun } from '../src/ranking.js?v=39';
+import { ENEMY_TYPES } from '../src/content.js?v=38';
+import { compareRuns, runScore, validRun } from '../src/ranking.js?v=40';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { favourite, suggestedName } from '../src/ledger.js?v=114';
-import { spawnVaultLootAt } from '../src/world.js?v=97';
+import { favourite, suggestedName } from '../src/ledger.js?v=115';
+import { spawnVaultLootAt } from '../src/world.js?v=98';
 import { lootLocker } from '../src/lootlocker-config.js';
 import { gameFixture } from './game-fixture.mjs';
 
@@ -363,7 +363,7 @@ test('a heart roll in the Crown Vaults produces hearts only on normal runs', t =
 });
 
 test('Godforsaken scores rank locally against other vows only',async()=>{
-  const {recordRun}=await import('../src/ledger.js?v=114');
+  const {recordRun}=await import('../src/ledger.js?v=115');
   const run={name:'Ronin',godforsaken:true,mode:'normal',elapsedMs:1000,depth:8,
     coins:50,victory:false,fate:'Defeated'};
   assert.equal(await recordRun({...run,id:'vow-a'}),1);

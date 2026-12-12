@@ -911,3 +911,40 @@ ul.feature-box { list-style: none; text-align: left; }
 #newHighScore {color:#ffd84d;font-size:20px;}
 #endCoins,#endAchievements {font-size:20px;}
 @media (prefers-reduced-motion:reduce) {#ach-toast {transition:none;}}
+
+/* Godforsaken · lacquer, paper and vermilion */
+.vow .vitals-panel, .vow .hud-slot, .vow #interactionPrompt,
+.vow .pause-card, .vow #endOverlay .overlay-card {
+  background-color: #1d1421ee;
+  box-shadow: inset 0 0 0 1px #a27052;
+  border-radius: 0;
+}
+.vow .vitals-panel, .vow .pause-card, .vow #endOverlay .overlay-card {
+  border-inline-start: 4px solid #c33431;
+}
+.vow .pause-card h1, .vow #endTitle, .vow #toastTitle {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  font-weight: 900;
+}
+.vow #toastBanner {
+  background: #fae7c7f5;
+  border: 2px solid #211425;
+  border-left: 6px solid #b8292e;
+  box-shadow: 3px 3px #241123;
+  max-width: min(89%,440px);
+  padding-block: 7px;
+}
+.vow #toastTitle, .vow #toastDesc { color:#231827; text-shadow:none; }
+.vow #toastTitle { color:#921e28; }
+.vow .location #toastTitle { font-size:clamp(16px,2.1vw,25px); }
+.vow .location #toastTitle::after { background:#aa3b33; margin:4px auto; }
+.vow #toastDesc { font-size:16px; }
+.vow .pause-card .primary-btn, .vow #endOverlay .primary-btn {
+  border-color:#cd7c57;
+  background-color:#681e2c;
+  color:#fff1d2;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .vow #toastBanner.location.show #toastTitle::after { animation: ink-stroke .32s ease-out; }
+  @keyframes ink-stroke { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+}

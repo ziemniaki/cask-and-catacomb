@@ -1,4 +1,4 @@
-import { ENEMY_TYPES } from './content.js?v=37';
+import { ENEMY_TYPES } from './content.js?v=38';
 
 // A separate deck keeps the wildcards independent of the attack/trick pairs.
 export const WILDCARDS = [

@@ -1,4 +1,4 @@
-import { KATANA_CAP, awakenBlade } from './godforsaken.js?v=1';
+import { KATANA_CAP, awakenBlade } from './godforsaken.js?v=2';
 export const VAULT_PORTAL_MIN_FLOOR = 2;
 export const VAULT_PORTAL_MAX_FLOOR = 3;
 export const VAULT_PORTAL_CHANCE = 0.85;

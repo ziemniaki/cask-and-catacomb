@@ -1,31 +1,31 @@
-import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=1';
-import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=3';
-import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=4';
-export * from './coop.js?v=4';
+import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=2';
+import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=4';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=5';
+export * from './coop.js?v=5';
 import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=2';
 import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=93';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
-import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=8';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=37';
-import { createAchievementUI } from './ui.js?v=41';
-import { bindHud } from './hud.js?v=113';
+import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=9';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=38';
+import { createAchievementUI } from './ui.js?v=42';
+import { bindHud } from './hud.js?v=114';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
-import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=114';
+import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=115';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=106';
+import { createCombat } from './combat.js?v=107';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
-} from './content.js?v=37';
+} from './content.js?v=38';
 import { bindInputs } from './input.js?v=90';
-import { createRenderer } from './render.js?v=107';
+import { createRenderer } from './render.js?v=108';
 import { buildAllSprites } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
   generateVaultPocketFloor, setPocketGate, generateMeadowPocketFloor, createTavernFloor, enemyRadius, findEnemyPlacement, overlapsSpawnBox, generateDungeonFloor, hasLineOfSight, makeEnemy, moveWithCollision, pickEnemyTypeForDepth, resolveWallStuck, isPointOnIce, updateFloorIce
-} from './world.js?v=97';
+} from './world.js?v=98';
 
 const hasDOM = typeof document !== 'undefined';
 const ui = Object.fromEntries([
@@ -310,9 +310,9 @@ function spawnParticles(x, y, color, count, speed) {
   }
 }
 
-function floatText(x, y, text, color) {
+function floatText(x, y, text, color, impact = false) {
   if (game.floatingTexts.length >= 28) game.floatingTexts.shift();
-  game.floatingTexts.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+  game.floatingTexts.push({ x, y, text, color, impact, life: 0.85, maxLife: 0.85 });
 }
 
 let locationEntrance;
@@ -617,6 +617,7 @@ function startNewRun() {
   input.reset();
   (game.tungs ||= []).length = 0;
   achievementUI.reset();
+  ui['game-root']?.classList.remove('vow');
   Object.assign(game, {
     achievements: createAchievementState(),
     crownVaultUnlocked: false, sovereignConquered: false, crownGateToastAt: 0,
@@ -831,6 +832,7 @@ function salvagePickup(name, description, gold = SALVAGE_GOLD) {
 
 function advanceKatana(p) {
   const level=++p.itemLevels.katana;
+  game.bladePanelAt=game.time;
   const [name,effect]=FORMS[level-7];
   recordAchievementEvent(game,'upgrade',{id:'katana'});
   SFX.unlock();
@@ -1084,7 +1086,7 @@ function interact(p = game.player) {
     showRunHighScore();
   } else if (interaction.type==='master') {
     SFX.portalWarp();
-    toast('禅師 · GODFORSAKEN MODE','刀一本で、修羅の道を歩む覚悟はあるか？\nTrade all weapons for one Legendary katana? Ten more forms await. This vow lasts the whole run.');
+    toast('禅師 · GODFORSAKEN MODE','刀一本で、修羅の道を歩む覚悟はあるか？\nTrade all weapons for one Legendary katana? Aim with movement. The storm awakens at Lv.30. This vow lasts the whole run.');
     ui.shadyYes.textContent='はい · Yes';
     ui.shadyNo.textContent='いいえ · No';
     game.shadyOffer='master';
@@ -1725,11 +1727,13 @@ function answerShady(accept) {
   setPaused(false);
   if (accept && vow) {
     bindBlade(game);
+    ui['game-root']?.classList.add('vow');
+    game.bladePanelAt=game.time;
     game.unpaidTab=loadUnpaidTab(tabMode(game.player));
     game.nextInteraction=game.time+.3;
     SFX.katana();
     spawnParticles(game.player.x,game.player.y,'#ffb2cd',24,105);
-    toast('神に見放されし者 · GODFORSAKEN','一刀入魂。妖刀「神無月」 Lv.6\nDescend or collect blades to learn ten more forms.');
+    toast('神に見放されし者 · GODFORSAKEN','一刀入魂。妖刀「神無月」 Lv.6\nFace your target. Descend or collect blades to reach Lv.30.');
     refreshHud();
     updatePrompt();
     return;
