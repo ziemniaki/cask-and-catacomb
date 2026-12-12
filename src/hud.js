@@ -1,7 +1,7 @@
 import { formatKeyCode } from './controls.js?v=2';
 import { SPRITES } from './sprites.js?v=36';
 import { spriteIcon, setSpriteImage } from './item-icons.js?v=93';
-import { attackBlocked, dashRestricted } from './combat.js?v=110';
+import { attackBlocked, dashRestricted } from './combat.js?v=111';
 import {
   WEAPON_MODS, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, hasCollectedSnail, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, activeWeapon, sahurStats, itemLevel, tierName
 } from './content.js?v=39';
@@ -89,9 +89,9 @@ export function bindHud(game, ui) {
     ui.coinText.textContent = compactGold(game.coins);
     ui.coinText.title = String(game.coins);
     ui.currentFloor.textContent = game.curFloor.towerLevel ? '+'+game.curFloor.towerLevel : String(-game.curFloor.depth);
-    ui.currentFloor.classList.toggle('spur',!!game.trainingRelics?.length);
-    ui.currentFloor.classList.toggle('lens',game.trainingRelics?.length===2);
-    ui.currentFloor.title=game.trainingRelics?.length===2?'Vesper’s Spur + Meridian’s Lens · −15% dash cooldown · −12% attack cooldown · +12.32% movement':game.trainingRelics?.length?'Vesper’s Spur · +8% movement · −15% dash cooldown':'';
+    const relics=game.trainingRelics || [];
+    ui.currentFloor.setAttribute('data-relics',relics.map(r=>r.symbol).join(''));
+    ui.currentFloor.title=relics.map(r=>r.name+' · '+r.bonus).join('\n');
 
     weapon = activeWeapon(player);
     ui.btnAttack.classList.toggle('ranged', weapon.type !== 'melee');

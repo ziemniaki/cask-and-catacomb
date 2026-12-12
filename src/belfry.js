@@ -1,16 +1,29 @@
 // Upstairs counts away from the dungeon. It never advances dungeon depth.
 import { T, makeEnemy, moveWithCollision, collidesWorld } from './world.js?v=100';
-import { getNearestLivingPlayer, scaleEnemy, alive } from './coop.js?v=7';
+import { getNearestLivingPlayer, scaleEnemy, alive } from './coop.js?v=8';
 import { SFX } from './audio.js?v=34';
+import { WEAPONS } from './content.js?v=39';
 
-export const SPUR={name:'Vesper’s Spur', speed:1.08, recovery:.85};
-const LENS={name:'Meridian’s Lens',speed:1.04,recovery:1,attack:.88};
+const relics=[
+  {id:'spur',symbol:'✦',name:'Vesper’s Spur',bonus:'+8% movement · −15% dash cooldown',speed:1.08,recovery:.85,color:'#ffd37c'},
+  {id:'sash',symbol:'◆',name:'Ash’s Sash',bonus:'+12% dash speed',dash:1.12,color:'#ff716b'},
+  {id:'lens',symbol:'✧',name:'Meridian’s Lens',bonus:'+4% movement · −12% attack cooldown',speed:1.04,attack:.88,color:'#80edff'}
+];
+export const towerNames=['The Last Belfry','The Red Gallery','The Starless Orrery'];
+
+export function restoreWeapons(game){
+  const f=game.curFloor;
+  if(!f?.storedWeapons) return;
+  game.player.weapons=f.storedWeapons;
+  f.storedWeapons=null;
+}
+
 export function belfry(level=1) {
   const w=15,h=13;
   const grid=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>
     x===0 || x===w-1 || y<2 || y===h-1 ? T.WALL : T.FLOOR));
   grid[11][7]=T.DOWN;
-  return {depth:-level,towerLevel:level,daylight:true,belfry:level===1,orrery:level===2,w,h,grid,blightTiles:[],blightLookup:new Map(),
+  return {depth:-level,towerLevel:level,daylight:true,belfry:level===1,gallery:level===2,orrery:level===3,w,h,grid,blightTiles:[],blightLookup:new Map(),
     treasureFountains:[],iceTimers:new Float32Array(w*h),iceStyle:new Uint8Array(w*h),
     torches:[],pipes:[],cats:[],props:[],pickups:[],enemies:[],initialFoes:0,
     spawnUp:{x:180,y:240},stairsDownPos:{x:180,y:276},stairsOpen:true,
@@ -28,10 +41,19 @@ export function challenge(game) {
   if(f.stage!=='quiet') return;
   f.stage='duel';
   f.stairsOpen=false;
-  const hp=f.orrery ? (game.player.godforsaken?166:90) : (game.player.godforsaken?134:74);
-  const e=Object.assign(makeEnemy(f.orrery?'voidWarlock':'knight',{x:180,y:84},1),{
-    isFloorBoss:true,duelist:true,vesper:f.belfry,meridian:f.orrery,name:f.orrery?'Sister Meridian':'Dame Vesper',hp,maxHp:hp,coins:0,
-    size:30,knockResist:1,state:'salute',stateT:1.15,turn:0,side:1,readCd:0,dodgeCd:0
+  // The inventory is shared in co-op. Keep slot positions, ammo and upgrades.
+  const p=game.player;
+  if(p.weapons.some(id=>id && WEAPONS[id].type!=='melee')){
+    f.storedWeapons=p.weapons;
+    p.weapons=p.weapons.map(id=>id && WEAPONS[id].type!=='melee'?'sword':id);
+  }
+  for(const list of [game.projectiles,game.vines,game.tungs,game.slashes,game.beams]) list.length=0;
+  const hp=(p.godforsaken?[134,116,166]:[74,62,90])[f.towerLevel-1];
+  const type=f.orrery?'voidWarlock':f.gallery?'invader':'knight';
+  const e=Object.assign(makeEnemy(type,{x:180,y:84},1),{
+    isFloorBoss:true,isInvader:false,duelist:true,vesper:f.belfry,rival:f.gallery,meridian:f.orrery,
+    name:f.orrery?'Sister Meridian':f.gallery?'Ash the Unbound':'Dame Vesper',hp,maxHp:hp,coins:0,
+    size:f.gallery?18:30,knockResist:1,state:'salute',stateT:1.15,turn:0,side:1,readCd:0,dodgeCd:0
   });
   scaleEnemy(e,game.coop);
   f.enemies.push(e);
@@ -43,14 +65,19 @@ export function yieldDuel(game,enemy) {
   if(f.stage!=='duel') return;
   f.stage='won';
   f.stairsOpen=true;
-  if(f.belfry) {
+  restoreWeapons(game);
+  if(!f.orrery) {
     f.grid[2][7]=T.UP;
     f.stairsUpPos={x:180,y:60};
-    f.fromOrrery={x:180,y:108};
+    f.fromAbove={x:180,y:108};
   }
-  game.trainingRelics.push(f.orrery?LENS:SPUR);
+  // Leave the relic on the opposite side so even a point-blank win
+  // always gives the player a visible pickup to approach.
+  const y=game.player.y<168?222:114;
+  const x=game.coop && Math.abs(game.player2.y-y)<32 ? (game.player2.x<180?252:108) : 180;
+  f.relic={x,y,item:relics[f.towerLevel-1]};
   for(let i=0;i<f.towerLevel;i++) {
-    const x=Math.max(36,Math.min(324,enemy.x+(f.orrery?(i?12:-12):0)));
+    const x=Math.max(36,Math.min(324,enemy.x+24*(i-(f.towerLevel-1)/2)));
     f.pickups.push({kind:'diamond',sprite:'item_diamond',val:500,x,y:enemy.y,bob:i*3});
   }
   toll(440);

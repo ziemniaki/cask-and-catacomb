@@ -2,6 +2,12 @@
 
 A dark fantasy pixel-art roguelike that starts in a tavern with two cats. Fight through nine procedurally generated floors, steal the Clockwork Astral Reliquary from the vault on Floor -10, and climb back to the Tavern. The return trip brings faster shadow respawns and a 5,000-coin bounty if you make it home.
 
+## Tower duels
+
+The tower is optional. Duelists deflect projectiles. When a duel starts, the house lends you an iron sword in each ranged slot and returns your gear when the duel ends. The melee part of a Godforsaken katana still works. Long melee attacks must land within 64 pixels.
+
+Walk onto a glowing relic after a duel to equip it for the rest of the run. Either partner can collect it for both. The symbols beside the floor number show which relics you have. If you leave one behind, it stays on that floor until the run ends.
+
 ## +1 · The Last Belfry
 
 Look for wooden steps along the east wall of the Tavern. You can turn back until you ring the bell in the centre. In co-op, both standing players must gather at the bell. Once you ring, the stairs lock until Dame Vesper yields. Defeat ends the run.
@@ -10,11 +16,17 @@ Vesper sidesteps incoming shots and circles between attacks. Step across the mar
 
 Vesper’s Spur gives the whole party 8% faster movement and 15% shorter dash cooldowns for the rest of the run. The gold star beside the floor number marks the reward. It stacks with equipment and other relics. Victory unlocks **For Whom the Bell Tolls** (400 points), drops one 500-gold diamond and opens the north stairs. Tower visits leave dungeon time, depth and floor progress alone.
 
-## +2 · The Starless Orrery
+## +2 · The Red Gallery
+
+Challenge Ash the Unbound at the red sash. Ash closes the gap, circles, backs off and sometimes dashes out of a swing. Watch the red sector for a cut or the long lane for a dash. Step aside and counter when the gold circle appears.
+
+Victory unlocks **A Step Ahead** (550 points), drops two 500-gold diamonds and opens the north stairs. Ash’s Sash increases dash speed by 12% while keeping the same duration.
+
+## +3 · The Starless Orrery
 
 Turn the dial to challenge Sister Meridian. In co-op both players must be nearby. Watch for the travelling star that reveals her next position. Starfall locks onto each player’s position. Move off the marks. During the cross, stand between the rays. During the eclipse, stay in the blue ring. Strike when the gold circle appears.
 
-Winning unlocks **Written in the Stars** (700 points) and drops two 500-gold diamonds. Meridian’s Lens reduces attack cooldown by 12% and increases movement speed by 4%. With the Spur, the party moves 12.32% faster. Relics last for the run and stack with gear. You can return for uncollected diamonds, but each duel pays once.
+Winning unlocks **Written in the Stars** (700 points) and drops three 500-gold diamonds. Meridian’s Lens reduces attack cooldown by 12% and increases movement speed by 4%. With the Spur, the party moves 12.32% faster. Relics last for the run and stack with gear. You can return for uncollected diamonds, but each duel pays once.
 
 ## Controls
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed a fatal Starfall frame that could stop rendering on replay. Added the Red Gallery and Ash the Unbound on +2. Sister Meridian now guards +3.
+- Tower duelists deflect shots. The house lends iron swords for ranged slots. Walk onto each relic to activate it, or return to collect it later in the same run.
+
 - Moved the Tavern steps to the east wall. Residents and cats block movement while remaining approachable.
 - Added Sister Meridian’s Starless Orrery on +2, the Lens relic, and distinct achievements and diamond drops for both tower duels.
 

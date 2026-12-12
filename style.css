@@ -950,5 +950,6 @@ ul.feature-box { list-style: none; text-align: left; }
 }
 
 /* The spur stays beside the floor number, including on keyboard layouts. */
-#currentFloor.spur::after { content:'✦'; color:#ffce71; margin-left:4px; }
-#currentFloor.lens::after { content:'✦✧'; color:#8ee6fc; }
+#currentFloor[data-relics]:not([data-relics=""])::after {
+  content:attr(data-relics); color:#ffce71; margin-left:4px; font-size:11px;
+}

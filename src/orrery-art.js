@@ -1,4 +1,4 @@
-import { sockets, orbit, markRadius, rayWidth } from './orrery.js?v=1';
+import { sockets, orbit, markRadius, rayWidth } from './orrery.js?v=2';
 
 const brass='#e3b675',ice='#80edff',ink='#11142b',tau=Math.PI*2;
 function ring(c,x,y,r,color,width=1){
@@ -64,7 +64,7 @@ export function paintOrrery(c,fill,vow){
 }
 
 export function chart(c,fill,e){
-  const t=1-e.stateT/e.duration;
+  const t=Math.max(0,Math.min(1,1-e.stateT/e.duration));
   c.save();
   c.beginPath();c.rect(24,48,312,240);c.clip();
   const danger='#ff52734f',edge='#ff8b89';

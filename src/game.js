@@ -1,27 +1,27 @@
-import { belfry, challenge } from './belfry.js?v=2';
+import { belfry, challenge, restoreWeapons, towerNames } from './belfry.js?v=3';
 import { FORMS, KATANA_CAP, bindBlade, japanesePrompt } from './godforsaken.js?v=3';
-import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=6';
-import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=7';
-export * from './coop.js?v=7';
+import { partyFloor, loadParty, setPartyEnabled, tickParty } from './party.js?v=7';
+import { alive, createPlayer2, placePartner, setCoopEnabled, getDoorOccupancy, getNearestLivingPlayer, getLivingPlayers, computeCoopCameraTarget, tether, updateRevives } from './coop.js?v=8';
+export * from './coop.js?v=8';
 import { loadControls, keyboardMap, bindDesktopOptions } from './controls.js?v=2';
 import {spriteIconUrl,setSpriteImage} from './item-icons.js?v=93';
 import {saveUnpaidTab,loadUnpaidTab,clearUnpaidTab} from './spice.js?v=1';
 import { prefetchInvaders, loadCachedInvaders } from './invaders.js?v=9';
-import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=39';
-import { createAchievementUI } from './ui.js?v=43';
-import { bindHud } from './hud.js?v=117';
+import { createAchievementState, recordAchievementEvent, tickAchievementTimers, getHighScore } from './achievements.js?v=40';
+import { createAchievementUI } from './ui.js?v=44';
+import { bindHud } from './hud.js?v=118';
 import { bindSettings } from './settings.js?v=88';
 import { applyGraphicsFilter, keyLabel, menuKey, loadPreferences, storePreferences } from './preferences.js?v=89';
 import { runFate } from './fate.js?v=87';
 import { bindLedger, favourite, formatTime, recordRun, runFields, saveName, suggestedName } from './ledger.js?v=115';
 import { SFX } from './audio.js?v=34';
-import { createCombat } from './combat.js?v=110';
+import { createCombat } from './combat.js?v=111';
 import {
   VAULT_AEGIS_CHARGES, VAULT_RELIC_PASSIVE, rollVaultTargetFloor, SUNLIT_DEW_CHARGES, SUNLIT_DEW_PASSIVE, rollMeadowTargetFloor, isMovementInverted, HOUSE_POURS, WEAPON_MODS, rollWeaponMod, weaponDisplayName, WEAPONS, HEADGEAR, SHOES, MAGIC_BONUSES, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, MAX_BONUS_DEPTH, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, CROWN_MESSAGES, TAVERN_NPC_LINES, hasCollectedSnail, consumeSnailForShrine,
   rollGambleSafe, rollPotionColors, rollScrollQuest, rollDungeonTheme, canGhostYoink, jordanStats, rollerStats, activeWeapon, getWeaponStats, goldMultiplier, itemLevel, tierColor, tierName
 } from './content.js?v=39';
 import { bindInputs } from './input.js?v=90';
-import { createRenderer } from './render.js?v=111';
+import { createRenderer } from './render.js?v=112';
 import { buildAllSprites } from './sprites.js?v=36';
 import { TILE, FINAL_DEPTH, clamp, dist, pick, rand, randInt } from './util.js?v=26';
 import {
@@ -431,11 +431,11 @@ function exitPocketRealm(retreat=false) {
 }
 
 function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = false } = {}) {
-  if(depth < -2 || depth>MAX_BONUS_DEPTH)return;
+  if(depth < -towerNames.length || depth>MAX_BONUS_DEPTH)return;
   const here=game.curFloor;
-  if(here?.stage==='duel' && game.tower[-here.depth]===here) return;
-  if(depth<0 && (game.escapeMode || Math.abs(here.depth-depth)!==1)) return;
-  if(depth===-2 && here.stage!=='won') return;
+  if(here?.stage==='duel') return;
+  if(depth<0 && (!here || game.escapeMode || Math.abs(here.depth-depth)!==1)) return;
+  if(depth<0 && depth<here.depth && here.towerLevel && here.stage!=='won') return;
   if(game.curFloor?.vaultMines)game.curFloor.vaultMines=game.mines;
   const from = game.curFloor?.depth;
   const p = game.player;
@@ -460,7 +460,7 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
   game.horrorFlicker = 0;
   game.nextInteraction = game.time + 0.18;
   const carried = p.downed, partnerCarried=game.player2?.downed;
-  const landing = from===-2 && depth===-1 ? f.fromOrrery :
+  const landing = depth<0 && from<depth ? f.fromAbove :
     from===-1 && depth===0 ? f.fromBelfry :
     ascending && depth===10 && f.crownReturnPos ? f.crownReturnPos : ascending ? f.spawnDown : f.spawnUp;
   positionPlayer(landing);
@@ -478,16 +478,20 @@ function enterFloor(depth, ascending, { openingVault = false, viaRoyalPortal = f
     finishRun(true, null, viaRoyalPortal);
     return;
   }
-  if (f.orrery) {
-    toast(p.godforsaken?'星見台 · +2':'+2 · THE STARLESS ORRERY', f.stage==='won'
+  if (f.gallery) {
+    toast(p.godforsaken?'紅の回廊 · +2':'+2 · THE RED GALLERY',f.stage==='won'
+      ? 'Ash has left the oval. The north door opens to the stars.'
+      : '“They taught me every step. Then I broke the rhythm.” Touch the red sash to duel Ash. Defeat ends your run.','location');
+  } else if (f.orrery) {
+    toast(p.godforsaken?'星見台 · +3':'+3 · THE STARLESS ORRERY', f.stage==='won'
       ? 'One small star has found its way home.'
       : '“My sister kept the hours. I kept the sky.” Turn the dial to duel Meridian. Defeat ends your run.', 'location');
   } else if (f.belfry) {
     toast(p.godforsaken?'鐘楼 · +1':'+1 · THE LAST BELFRY', f.stage==='won'
-      ? 'The bell is still. The north stairs lead to the Orrery.'
+      ? 'The bell is still. The north stairs lead to the Red Gallery.'
       : '“The third bell is quiet at its heart.” Ring to duel Dame Vesper. Defeat ends your run.', 'location');
   } else if (depth === 0 && from===-1) {
-    announceLocation('THE TAVERN',game.trainingRelics.length?'The barkeep nods at your spur. “She taught me, too.”':'The bell can wait.');
+    announceLocation('THE TAVERN',game.trainingRelics.some(r=>r.id==='spur')?'The barkeep nods at your spur. “She taught me, too.”':'The bell can wait.');
   } else if (depth === 0) {
     game.tavernSpeechIdx = randInt(0, TAVERN_NPC_LINES.length - 1);
     if (game.maxDepth > 0) {
@@ -553,6 +557,7 @@ function tabMode(p) {
 function finishRun(victory, killer, viaRoyalPortal = false) {
   if (game.mode !== 'play') return;
   if(!victory&&game.curFloor.depth>=1&&game.curFloor.depth<=FINAL_DEPTH){const p=game.player,wid=p.weapons[p.activeSlot]||p.weapons[0]||'sword';saveUnpaidTab(tabMode(p),{depth:game.curFloor.depth,coins:game.coins,weaponId:wid,weaponMod:p.weaponMods?.[wid]||null,killer:runFate(false,killer)});}
+  restoreWeapons(game);
   game.mode = victory ? 'victory' : 'gameover';
   updateDungeonClock();
   game.paused = false;
@@ -597,7 +602,7 @@ function finishRun(victory, killer, viaRoyalPortal = false) {
   updatePrompt();
   ui.endTitle.textContent = p.godforsaken ? (victory?'生還 · VICTORY':'落命 · DEFEAT') : victory ? 'THE DEBT IS PAID' : 'YOU PERISHED';
   ui.endTitle.style.color = victory ? '#c6ad74' : '#b85d55';
-  const location = game.curFloor.orrery ? 'The Starless Orrery · +2' : game.curFloor.belfry ? 'The Last Belfry · +1' : game.curFloor.depth ? 'Floor −' + game.curFloor.depth : 'Tavern';
+  const location = game.curFloor.towerLevel ? towerNames[-game.curFloor.depth-1]+' · +'+game.curFloor.towerLevel : game.curFloor.depth ? 'Floor −' + game.curFloor.depth : 'Tavern';
   const fields = runFields(entry, victory ? entry.fate : entry.fate + ' · ' + location);
   ui.endMode.textContent = (p.godforsaken?'Godforsaken · ':'')+(entry.mode === 'ultra' ? 'Ultra-nightmare' : 'Classic');
   ui.endSubtitle.replaceChildren(fields.fate);
@@ -645,7 +650,7 @@ function startNewRun() {
     invasionTriggered: false, invasionDefeated: false, invaderSoul: null,
     returnFloor: null, meadowTargetFloor: rollMeadowTargetFloor(), vaultTargetFloor: rollVaultTargetFloor(),
     mode: 'play', paused: false, tavernSpeechIdx: randInt(0, TAVERN_NPC_LINES.length - 1), time: 0, hitStop: 0, shake: 0, maxDepth: 0, escapeMode: false,
-    coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, trainingRelics: [], tower: [], floors: [], player: createPlayer()
+    coins: 0, kills: 0, crownTributeLevel: 0, potionColors: rollPotionColors(), scrollQuest: rollScrollQuest(), dungeonTheme: rollDungeonTheme(), snailFloor: randInt(1, FINAL_DEPTH), snailFound: false, trainingRelics: [], tower: [], floors: [], curFloor:null, player: createPlayer()
   });
   game.party=null;
   game.partyRun=false;
@@ -723,9 +728,10 @@ function findInteraction(p = game.player) {
   if(f.realmId==='vault'&&f.gates[1].closed){const gate=f.gates[1];consider('vaultGate',gate,32,f.hasVaultKey?'Unlock Brass Gate':'Locked Brass Gate','item_vaultkey');}
   if(f.vaultChest&&!f.vaultChest.opened)consider('vaultChest',f.vaultChest,32,'Claim Gilded Aegis','item_vaultrelic');
   if (f.shrine && !f.shrine.opened) consider('sunlitShrine', f.shrine, 32, f.shrine.locked ? 'Vine-Sealed Shrine' : 'Claim Sunlit Shrine', 'item_dew');
+  if(f.gallery && f.stage==='quiet') consider('bell',f.bell,30,p.godforsaken?'決闘 · Challenge Ash':'Duel Ash · Defeat ends run','sword');
   if(f.orrery && f.stage==='quiet') consider('bell',f.bell,30,p.godforsaken?'決闘 · Turn dial':'Turn dial · Defeat ends run','sword');
   if(f.belfry && f.stage==='quiet') consider('bell',f.bell,30,p.godforsaken?'決闘 · Ring bell to fight':'Ring bell · Defeat ends run','sword');
-  const downLabel = f.towerLevel ? (!f.stairsOpen?'Duel in progress':f.orrery?'Return to +1 · Belfry':'Return to Tavern') : f.stairsOpen
+  const downLabel = f.towerLevel ? (!f.stairsOpen?'Duel in progress':f.orrery?'Return to +2 · Gallery':f.gallery?'Return to +1 · Belfry':'Return to Tavern') : f.stairsOpen
     ? 'Descend to −' + (f.depth + 1)
     : 'Locked. Defeat ' + f.initialFoes + ' defenders';
   consider('down', f.stairsDownPos, 26, downLabel, f.stairsOpen ? 'down' : 'lock', f.stairsOpen);
@@ -737,7 +743,7 @@ function findInteraction(p = game.player) {
     consider('crownStairs', f.crownStairs, 32, label, available ? 'down' : 'lock', available);
   }
   if (f.royalPortal?.active) consider('royalPortal', f.royalPortal, 30, 'Return to Tavern', 'portal');
-  consider('up', f.stairsUpPos, 26, f.belfry ? 'Ascend to +2 · Orrery' : f.depth === 0 ? 'Ascend to +1 · Last Belfry' : f.depth === 1 ? 'Return to Tavern' : 'Ascend to −' + (f.depth - 1), 'up');
+  consider('up', f.stairsUpPos, 26, f.gallery ? 'Ascend to +3 · Orrery' : f.belfry ? 'Ascend to +2 · Gallery' : f.depth === 0 ? 'Ascend to +1 · Last Belfry' : f.depth === 1 ? 'Return to Tavern' : 'Ascend to −' + (f.depth - 1), 'up');
   for (const pickup of f.pickups) {
     if (!INTERACTIVE_PICKUPS.has(pickup.kind)) continue;
     const icon = pickup.kind === 'reliquary' ? 'relic' : pickup.kind === 'scroll' ? 'scroll' : 'box';
@@ -1037,9 +1043,12 @@ function interact(p = game.player) {
   if (['barkeep','merchant','scholar'].includes(interaction.type)) recordAchievementEvent(game, 'npcTalk');
   if(interaction.type==='bell'){
     challenge(game);
-    if(f.orrery) toast(p.godforsaken?'決闘 · 星の姉妹':'SISTER MERIDIAN','Leave the marks. Dodge the cross. Stay in the blue orbit.');
+    refreshHud();
+    if(f.gallery) toast(p.godforsaken?'決闘 · 灰':'ASH THE UNBOUND','Read the scarf. Sidestep the dash. Counter the cut.');
+    else if(f.orrery) toast(p.godforsaken?'決闘 · 星の姉妹':'SISTER MERIDIAN','Leave the marks. Dodge the cross. Stay in the blue orbit.');
     else toast(p.godforsaken?'決闘 · 鐘の騎士':'DAME VESPER','Dodge red. Strike on gold. Stand inside the third toll.');
-    game.toastTimer=1.5;
+    ui.toastDesc.textContent+=f.storedWeapons?'\nMelee only. Borrowed swords replace ranged gear until the duel ends.':'\nMelee only. Duelists deflect shots.';
+    game.toastTimer=f.storedWeapons?2.2:1.7;
     updatePrompt();
     return;
   }
@@ -1344,7 +1353,7 @@ function updatePlayer(dt, p = game.player) {
     }
   } else if (p.stun <= 0) {
     let speed = BASE_SPEED;
-    for(let i=0;i<game.trainingRelics.length;i++) speed*=game.trainingRelics[i].speed;
+    for(let i=0;i<game.trainingRelics.length;i++) speed*=game.trainingRelics[i].speed??1;
     if (p.headgear === 'hood') {
       const hl = itemLevel(p, 'hood');
       speed *= hl >= 6 ? 1.26 : hl >= 3 ? 1.18 : 1.14;
@@ -1532,6 +1541,18 @@ function updateAmbience(dt) {
 
 function updatePickups(dt) {
   const f = game.curFloor;
+  if(f.relic){
+    const {x,y,item}=f.relic;
+    const body=getNearestLivingPlayer(game,x,y);
+    if(alive(body) && dist(body.x,body.y,x,y)<=16){
+      f.relic=null;
+      game.trainingRelics.push(item);
+      SFX.unlock();
+      spawnParticles(x,y,item.color,16,85);
+      toast(item.name.toUpperCase(),item.bonus+' for this run.');
+      refreshHud();
+    }
+  }
   for (let i = f.pickups.length - 1; i >= 0; i--) {
     const item = f.pickups[i];
     let p = getNearestLivingPlayer(game,item.x,item.y);

@@ -1,8 +1,10 @@
-import { paintOrrery, star, halo, chart } from './orrery-art.js?v=1';
-import { readings } from './orrery.js?v=1';
+import { drawIntent, rivalCues } from './rival.js?v=1';
+import { paintGallery, sash, showRelic } from './gallery-art.js?v=1';
+import { paintOrrery, star, halo, chart } from './orrery-art.js?v=2';
+import { readings } from './orrery.js?v=2';
 import { paintBelfry, bell, plume, cue, cues } from './belfry-art.js?v=1';
 import { createMangaOverlay, paintScreen, paintMat, paintTorii } from './manga.js?v=1';
-import { NEON } from './party.js?v=6';
+import { NEON } from './party.js?v=7';
 import { paintWardenDetails, wardenSpriteSize } from './warden-art.js';
 import { getEnemyBob, getEnemySprite, usesWardenSkin, wardenBodySprite } from './enemy-body.js?v=12';
 import { vaultSpikeState, SUNLIT_DEW_PASSIVE, WEAPON_MODS, CROWN_VAULT_FLOORS, isWearingLegendaryCrown, isRollerProtected, activeWeapon, HEADGEAR, SHOES, WEAPONS, MAX_ITEM_LEVEL, DUNGEON_PALETTES } from './content.js?v=39';
@@ -415,7 +417,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       terrainCtx.fillRect(x, y, w, h);
     }
     if(floor.towerLevel) {
-      if(floor.orrery) paintOrrery(terrainCtx,fill,terrainVow);
+      if(floor.gallery) paintGallery(terrainCtx,fill,terrainVow);
+      else if(floor.orrery) paintOrrery(terrainCtx,fill,terrainVow);
       else paintBelfry(terrainCtx,fill,terrainVow);
       animatedTiles.push({tile:T.DOWN,x:168,y:264});
       terrainFloor=floor;
@@ -653,7 +656,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     }
     ctx.drawImage(terrain, 0, 0);
 
-    if(floor.belfry && floor.stairsUpPos){
+    if(floor.towerLevel && floor.stairsUpPos){
       rect('#141329',169,49,22,22);
       outline('#b79464',169,49,22,22);
       for(let i=0;i<4;i++) rect('#deb472',173+i,66-4*i,14-2*i,2);
@@ -927,6 +930,15 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
 
   function drawActors(game, playerX, playerY) {
     const { curFloor: floor, player: p, time } = game;
+    if(floor.relic) showRelic(ctx,rect,floor.relic,reducedMotion.matches?0:time);
+    if(floor.gallery && floor.stage==='quiet'){
+      shadow(180,91,8,2);
+      drawSprite('en_invader0',180,84,18,18);
+      drawSprite('wpn_sword',188,82,13,13);
+      rect('#ff6d54',166,82,16,2);
+      circle('#1e1327',180,168,13);
+      sash(rect,180,168);
+    }
     if(floor.orrery && floor.stage!=='duel'){
       // The clockwork runs only while the board is clear of attack warnings.
       const a=reducedMotion.matches?0:time*.32;
@@ -1005,7 +1017,8 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
       if (enemy.hp <= 0) continue;
       const s = enemy.size;
       // Ranged telegraphs can cross the viewport from outside it.
-      if(enemy.meridian && enemy.state!=='open' && enemy.state!=='salute') chart(ctx,rect,enemy);
+      if(enemy.rival && enemy.state!=='open' && enemy.state!=='salute') drawIntent(ctx,enemy);
+      else if(enemy.meridian && enemy.state!=='open' && enemy.state!=='salute') chart(ctx,rect,enemy);
       else if(enemy.duelist) cue(ctx,enemy);
       if (!enemy.duelist && enemy.state !== 'telegraph' && enemy.state !== 'aiming' && !inView(enemy.x, enemy.y, Math.max(42, s + 24))) continue;
       shadow(enemy.x, enemy.y + s * 0.42, s * 0.45, s * 0.2);
@@ -1066,6 +1079,16 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
         const show=game.party.show;
         dyeMob(sprite,show.colors.get(enemy) || NEON[show.hue],s);
       }
+      if(enemy.rival){
+        const stretch=enemy.state==='burst'?19:12;
+        rect('#ff6d54',-stretch,-3,stretch+4,3);
+        rect('#cb2c3c',-stretch-4,-2,7,3);
+        ctx.save();ctx.translate(6,0);
+        if(enemy.state==='draw') ctx.rotate(-.8);
+        if(enemy.state==='open' && enemy.stateT>.36) ctx.rotate(1.3);
+        drawSprite('wpn_sword',2,-3,13,13);
+        ctx.restore();
+      }
       if (enemy.isInvader && !(enemy.hurtFlash > 0)) {
         drawShoes(enemy.shoes);
         if (HEADGEAR[enemy.headgear]) drawSprite(HEADGEAR[enemy.headgear].sprite, 0, -3);
@@ -1080,7 +1103,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
 
       if(enemy.meridian) halo(ctx,rect,Math.floor(enemy.x),Math.floor(enemy.y+bob));
       else if(enemy.vesper) plume(rect,Math.floor(enemy.x),Math.floor(enemy.y+bob));
-      else if (enemy.isFloorBoss) {
+      else if (enemy.isFloorBoss && !enemy.rival) {
         const crownY = enemy.y - s * 0.5 - 6 + bob + Math.sin(time * 5) * 1.2;
         drawSprite('gear_crown', enemy.x, crownY, 14, 14);
       }
@@ -1774,7 +1797,7 @@ export function createRenderer(canvas, {highDpi = true, performanceMode = false}
     ctx.fillText(boss.duelist ? boss.name.toUpperCase() : 'THE GRAVELORD',width/2,y-7);
     rect('#1b2821',x,y,barWidth,8);rect(boss.meridian?'#80edff':boss.vesper?'#f9be66':'#6be08e',x,y,barWidth*clamp(boss.hp/boss.maxHp,0,1),8);
     ctx.font='11px "VT323", monospace';ctx.fillStyle='#e6ebd8';
-    ctx.fillText(boss.duelist ? (readings[boss.state] || cues[boss.state]) : Math.max(0,Math.round(boss.hp*10)/10)+' / '+boss.maxHp,width/2,y+19);
+    ctx.fillText(boss.duelist ? (rivalCues[boss.state] || readings[boss.state] || cues[boss.state]) : Math.max(0,Math.round(boss.hp*10)/10)+' / '+boss.maxHp,width/2,y+19);
   }
 
   function draw(game, {fieldOfView = 100, compassArrows = true} = {}, previous, fraction = 1) {

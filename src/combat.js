@@ -1,9 +1,10 @@
-import { updateMeridian } from './orrery.js?v=1';
-import { updateVesper, yieldDuel } from './belfry.js?v=2';
-import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=7';
+import { updateRival } from './rival.js?v=1';
+import { updateMeridian } from './orrery.js?v=2';
+import { updateVesper, yieldDuel } from './belfry.js?v=3';
+import { getNearestLivingPlayer, getLivingPlayers, scaleEnemy, tether, alive } from './coop.js?v=8';
 import { pickInvaderProfile } from './invaders.js?v=9';
 import { bodyHitTime, swingHitsBody, touchesPlayer } from './enemy-body.js?v=12';
-import { recordAchievementEvent } from './achievements.js?v=39';
+import { recordAchievementEvent } from './achievements.js?v=40';
 import { SFX } from './audio.js?v=34';
 import { VAULT_RELIC_PASSIVE, vaultCritBonus, vaultSpikeState, SUNLIT_DEW_PASSIVE, isMovementInverted, MAX_ITEM_LEVEL, MAX_CROWN_JEWELS, CROWN_VAULT_FLOORS, canSpawnCrownJewel, MAGIC_BONUSES, HEADGEAR, SHOES, WEAPONS, rollWeaponMod, pickWeightedWeapon, rollGambleSafe, cloverCritBonus, invaderArchetype, canGhostYoink, sahurStats, jordanStats, isRollerProtected, activeWeapon, dashCooldown, dashSpeed, getWeaponStats, hasSlowImmunity, helmetArmor, itemLevel, playerLuck, rollGrassHits, tierName } from './content.js?v=39';
 import { TILE, FINAL_DEPTH, clamp, dist, rand, randInt } from './util.js?v=26';
@@ -320,10 +321,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     const f = game.curFloor;
     if(enemy.duelist) {
       yieldDuel(game,enemy);
-      recordAchievementEvent(game,enemy.meridian?'meridianWon':'vesperWon');
+      recordAchievementEvent(game,enemy.meridian?'meridianWon':enemy.rival?'ashWon':'vesperWon');
       particles(enemy.x,enemy.y,'#ffd77c',16,78);
-      if(enemy.meridian) toast(game.player.godforsaken?'星の鏡 · MERIDIAN’S LENS':'MERIDIAN’S LENS','“Take a little daylight.” +4% movement, −12% attack cooldown for this run.');
-      else toast(game.player.godforsaken?'鐘の拍車 · VESPER’S SPUR':'VESPER’S SPUR','“Carry the rhythm below.” +8% movement, −15% dash cooldown for this run.');
+      toast(enemy.name.toUpperCase()+' YIELDS','Walk over the glowing '+f.relic.item.name+' to claim it.');
       refreshHud();
       return;
     }
@@ -476,7 +476,9 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
     if (enemy.hp <= 0) return false;
     if(kx&&typeof kx==='object'){opts=kx;kx=0;ky=0;playerAttack=false;cause=opts.fromTrap?'trap':'sunDart';weaponId=null;}
     if(enemy.duelist) {
-      if(enemy.state==='salute') return false;
+      if(enemy.state==='salute' || enemy.state==='burst') return false;
+      const body=opts?.owner || attacker || game.player;
+      if(!isDot && (cause==='tung' || cause==='party' || ((attacker || opts?.owner) && dist(body.x,body.y,enemy.x,enemy.y)>64))) return false;
       if(!isDot) amount*=enemy.state==='open' ? 1.5 : .55;
     }
     if(enemy.isEnt){
@@ -552,12 +554,13 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       for (let i=0;i<8;i++) partySpark(p,angle+i*Math.PI/4,i);
     }
     if(game.trainingRelics?.length) {
-      for(const relic of game.trainingRelics) p.dashCd*=relic.recovery;
+      for(const relic of game.trainingRelics) p.dashCd*=relic.recovery??1;
     }
     p.dashCooldownDuration = p.dashCd;
     p.dashTime = 0.17 * jordanMult;
     p.invuln = Math.max(p.invuln, 0.24 * jordanMult);
-    const spd = dashSpeed(p);
+    let spd = dashSpeed(p);
+    if(game.trainingRelics?.length) for(const relic of game.trainingRelics) spd*=relic.dash??1;
     p.dashVx = p.fx * spd;
     p.dashVy = p.fy * spd;
     SFX.dash();
@@ -793,7 +796,7 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       for (const e of f.enemies) {
         if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= (w.freezeRange || 56) + e.size * 0.5 &&
             hasLineOfSight(f, p.x, p.y, e.x, e.y)) {
-          if (e.type === 'lich') {
+          if (e.duelist || e.type === 'lich') {
             floatText(e.x, e.y - 18, 'FROST IMMUNE', '#7ef2ff');
           } else {
             e.freezeT = Math.max(e.freezeT || 0, w.freeze);
@@ -2393,7 +2396,8 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       }
       if (e.freezeT > 0 || landingProtected) continue;
       if(e.duelist) {
-        if(e.meridian) updateMeridian(game,e,dt,damagePlayer);
+        if(e.rival) updateRival(game,e,dt,damagePlayer);
+        else if(e.meridian) updateMeridian(game,e,dt,damagePlayer);
         else updateVesper(game,e,dt,damagePlayer);
         if(game.mode!=='play') return;
         continue;
@@ -2432,6 +2436,10 @@ export function createCombat(game, { particles = () => {}, floatText = () => {},
       const ix = origin.x + dx * t, iy = origin.y + dy * t;
       if (!shot.phasing && !hasLineOfSight(f, ix, iy, e.x, e.y)) continue;
       shot.hit.add(e);
+      if(e.duelist) {
+        particles(ix,iy,'#fff1c4',2,45);
+        return true;
+      }
       if (shot.slow) {
         e.slowT = Math.max(e.slowT || 0, shot.slow);
         e.burnT = 0;

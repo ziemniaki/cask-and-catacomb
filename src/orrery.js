@@ -1,4 +1,4 @@
-import { alive, getNearestLivingPlayer } from './coop.js?v=7';
+import { alive, getNearestLivingPlayer } from './coop.js?v=8';
 import { SFX } from './audio.js?v=34';
 
 // The six brass sockets are both the map ornaments and Meridian's landing sites.
@@ -69,7 +69,7 @@ export function inChart(e,p) {
 
 export function updateMeridian(game,e,dt,damagePlayer){
   const slow=e.mudSlowT>0 || e.slowT>0;
-  e.stateT-=dt*(slow && e.state!=='open' ? .74 : 1);
+  e.stateT=Math.max(0,e.stateT-dt*(slow && e.state!=='open' ? .74 : 1));
   if(e.stateT>0) return;
   if(e.state==='open'||e.state==='salute'){
     chooseSocket(game,e);

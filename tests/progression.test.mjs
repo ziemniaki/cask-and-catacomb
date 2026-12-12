@@ -2830,9 +2830,9 @@ test('blight and laser render with flat pixels and cached lighting, with no fram
   assert(!source.slice(source.indexOf('  function drawTiles(')).includes('createRadialGradient'));
 });
 
-test('achievement registry has ninety-one unique surprise definitions, positive points and safe persistence', async () => {
+test('achievement registry has ninety-two unique surprise definitions, positive points and safe persistence', async () => {
   const a=await import('../src/achievements.js?v=38');
-  assert.equal(a.ACHIEVEMENTS.length,91);assert.equal(new Set(a.ACHIEVEMENTS.map(x=>x.id)).size,91);
+  assert.equal(a.ACHIEVEMENTS.length,92);assert.equal(new Set(a.ACHIEVEMENTS.map(x=>x.id)).size,92);
   assert(a.ACHIEVEMENTS.every(x=>x.pts>0&&['base','silver','gold','odd'].includes(x.tier)&&x.desc&&x.title));
   const previous=globalThis.localStorage;
   try {
@@ -2948,7 +2948,7 @@ test('all achievement definitions have reachable event routes, including gear, h
     r(g,'floorChange',{from:depth-1,to:depth});g.curFloor.depth=depth;r(g,'floorClear');
   }
   g.player.hasSunlitDew=g.player.hasVaultRelic=true;
-  for(const event of ['vesperWon','meridianWon','snailCollect','gravelordAwaken','sovereignClear','pentaPierce','crownJewel','coinsChange','jordanDouble','tungSwarm','invaderSlain','soulAbsorb','housePour','goldRatSlain','tabSettled','meadowCleared','unicornSkewer','vaultCleared'])r(g,event);
+  for(const event of ['vesperWon','ashWon','meridianWon','snailCollect','gravelordAwaken','sovereignClear','pentaPierce','crownJewel','coinsChange','jordanDouble','tungSwarm','invaderSlain','soulAbsorb','housePour','goldRatSlain','tabSettled','meadowCleared','unicornSkewer','vaultCleared'])r(g,event);
   r(g,'gambleSave',{streak:3});g.player.ultra=true;g.player.headgear='clover';r(g,'floorChange',{from:5,to:10});g.curFloor.depth=10;r(g,'floorClear');g.player.ultra=false;g.player.headgear=null;
   r(g,'enemyKill',{enemy:{type:'gravelord'}});
   r(g,'enemyKill',{enemy:{isInitial:true},cause:'tung'});
